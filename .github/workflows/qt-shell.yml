@@ -74,12 +74,12 @@ jobs:
             --screenshot "$PWD/screenshots/lunaos-desktop-sunrise.png" --screenshot-delay 2600
           # 3. Spotlight launcher over the dark silk wallpaper
           xvfb-run -a -s "-screen 0 1440x900x24" \
-            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-spotlight-$" \
+            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-spotlight-$$" \
             --wallpaper 0 --hide-widgets --preview-spotlight \
             --screenshot "$PWD/screenshots/lunaos-spotlight.png" --screenshot-delay 2600
           # 4. Golden Gate Day + floating Liquid Glass Control Center
           xvfb-run -a -s "-screen 0 1440x900x24" \
-            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-4-$" \
+            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-4-$$" \
             --wallpaper 4 --preview-cc \
             --screenshot "$PWD/screenshots/lunaos-control-center.png" --screenshot-delay 2600
           ls -lh "$PWD/screenshots"
