@@ -158,8 +158,10 @@ Item {
     }
 
     onVisibleResultsChanged: {
-        if (selectedIndex >= visibleResults.length) {
-            selectedIndex = Math.max(0, visibleResults.length - 1)
+        if (visibleResults.length === 0) {
+            selectedIndex = 0
+        } else {
+            selectedIndex = Math.max(0, Math.min(selectedIndex, visibleResults.length - 1))
         }
     }
 
@@ -267,7 +269,7 @@ Item {
                             root.closed()
                             event.accepted = true
                         } else if (event.key === Qt.Key_Down) {
-                            root.selectedIndex = Math.min(root.visibleResults.length - 1, root.selectedIndex + 1)
+                            root.selectedIndex = root.visibleResults.length > 0 ? Math.min(root.visibleResults.length - 1, root.selectedIndex + 1) : 0
                             event.accepted = true
                         } else if (event.key === Qt.Key_Up) {
                             root.selectedIndex = Math.max(0, root.selectedIndex - 1)
