@@ -272,11 +272,14 @@ Item {
 
     Timer {
         interval: 1500
-        running: previewOpenWindows || previewOpenCc
+        running: previewOpenWindows || previewOpenCc || previewOpenSpotlight
         repeat: false
         onTriggered: {
             if (previewOpenCc) {
                 root.controlCenterOpen = true
+            }
+            if (previewOpenSpotlight) {
+                root.spotlightOpen = true
             }
             if (previewOpenWindows) {
                 root.launchApp("about")
