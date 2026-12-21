@@ -10,6 +10,7 @@
 #include <QtQuick/QQuickWindow>
 
 #include "common/AppCompatService.h"
+#include "common/ClipboardService.h"
 #include "common/FilesService.h"
 #include "common/IconProvider.h"
 #include "common/LunaState.h"
@@ -76,6 +77,7 @@ int main(int argc, char **argv)
     luna.setWallpaperIndex(parser.value(previewWallpaperOption).toInt());
     PermissionBrokerModel broker;
     FilesService filesService;
+    ClipboardService clipboardService;
     TerminalService terminalService;
     AppCompatService appCompat;
     WindowModel windows;
@@ -86,6 +88,7 @@ int main(int argc, char **argv)
     engine.rootContext()->setContextProperty(QStringLiteral("luna"), &luna);
     engine.rootContext()->setContextProperty(QStringLiteral("broker"), &broker);
     engine.rootContext()->setContextProperty(QStringLiteral("filesService"), &filesService);
+    engine.rootContext()->setContextProperty(QStringLiteral("clipboardService"), &clipboardService);
     engine.rootContext()->setContextProperty(QStringLiteral("terminalService"), &terminalService);
     engine.rootContext()->setContextProperty(QStringLiteral("appCompat"), &appCompat);
     engine.rootContext()->setContextProperty(QStringLiteral("windows"), &windows);
