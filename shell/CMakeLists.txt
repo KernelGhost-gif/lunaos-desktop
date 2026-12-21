@@ -64,6 +64,8 @@ qt_add_qml_module(lunaos-desktop
         src/common/PermissionBrokerModel.cpp
         src/common/FilesService.h
         src/common/FilesService.cpp
+        src/common/ClipboardService.h
+        src/common/ClipboardService.cpp
         src/common/TerminalService.h
         src/common/TerminalService.cpp
         src/common/AppCompatService.h
