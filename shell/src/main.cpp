@@ -50,6 +50,9 @@ int main(int argc, char **argv)
     const QCommandLineOption previewCcOption(
         QStringLiteral("preview-cc"),
         QStringLiteral("Open Control Center popover for visual QA."));
+    const QCommandLineOption previewSpotlightOption(
+        QStringLiteral("preview-spotlight"),
+        QStringLiteral("Open Spotlight launcher for visual QA."));
     const QCommandLineOption previewWallpaperOption(
         QStringLiteral("wallpaper"),
         QStringLiteral("Initial wallpaper index (0-5)."),
@@ -64,6 +67,7 @@ int main(int argc, char **argv)
     parser.addOption(screenshotDelayOption);
     parser.addOption(previewWindowsOption);
     parser.addOption(previewCcOption);
+    parser.addOption(previewSpotlightOption);
     parser.addOption(previewWallpaperOption);
     parser.addOption(hideWidgetsOption);
     parser.process(app);
@@ -88,6 +92,7 @@ int main(int argc, char **argv)
     engine.rootContext()->setContextProperty(QStringLiteral("waylandSocketName"), parser.value(socketOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewOpenWindows"), parser.isSet(previewWindowsOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewOpenCc"), parser.isSet(previewCcOption));
+    engine.rootContext()->setContextProperty(QStringLiteral("previewOpenSpotlight"), parser.isSet(previewSpotlightOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewHideWidgets"), parser.isSet(hideWidgetsOption));
 
     // Compatible with Qt 6.4+ (Ubuntu 24.04) and newer Qt 6 releases.
