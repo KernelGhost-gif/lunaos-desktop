@@ -55,15 +55,16 @@ QtObject {
     readonly property color accentText: "#FFFFFF"
 
     // Spotlight's Frost, Aurora and Slate surfaces stay quiet behind content.
-    readonly property int spotlightWidth: [560, 660, 760][clamp(spotlightWidthIndex, 0, 2)]
-    readonly property color spotlightSurface: spotlightStyleIndex === 1
-        ? (darkMode ? "#E21A2540" : "#EAF4F8FF")
-        : spotlightStyleIndex === 2
-            ? (darkMode ? "#F0182131" : "#F2F7F9FC")
-            : (darkMode ? "#E31D2A40" : "#E8F7FAFF")
-    readonly property color spotlightBorder: spotlightStyleIndex === 2
-        ? (darkMode ? "#42FFFFFF" : "#508396AC")
-        : (darkMode ? "#68FFFFFF" : "#BFFFFFFF")
+    readonly property int spotlightWidth: [620, 720, 820][clamp(spotlightWidthIndex, 0, 2)]
+    readonly property color spotlightSurface: reducedTransparency
+        ? (darkMode ? "#F0181A1F" : "#F4F7F8FA")
+        : (darkMode ? "#E91D1E22" : "#EAF8FAFC")
+    readonly property color spotlightSearchSurface: reducedTransparency
+        ? (darkMode ? "#F008090B" : "#F7FAFBFD")
+        : (darkMode ? "#F008090B" : "#F1FFFFFF")
+    readonly property color spotlightBorder: darkMode ? "#55FFFFFF" : "#B8FFFFFF"
+    readonly property color spotlightKeyText: darkMode ? "#99FFFFFF" : "#80717B8A"
+    readonly property color spotlightRowHover: darkMode ? "#24FFFFFF" : "#300F172A"
     readonly property color spotlightAccentGlow: Qt.rgba(accent.r, accent.g, accent.b, spotlightStyleIndex === 2 ? 0.055 : 0.13)
     readonly property color spotlightAuroraGlow: spotlightStyleIndex === 1
         ? (darkMode ? "#285E5CE6" : "#205E5CE6")
