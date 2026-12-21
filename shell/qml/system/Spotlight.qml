@@ -200,7 +200,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: "#72040812"
+        color: "#9A000000"
         TapHandler { onTapped: root.closed() }
     }
 
@@ -363,45 +363,43 @@ Item {
                     model: root.browseModes
                     delegate: Rectangle {
                         width: browserPanel.width - 20
-                        height: 77
+                        height: 83
                         radius: 17
                         color: index === root.selectedIndex ? Theme.spotlightRowHover : "transparent"
 
-                        Row {
+                        RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 26
+                            anchors.leftMargin: 28
                             anchors.rightMargin: 30
-                            spacing: 27
+                            spacing: 26
 
                             Image {
-                                width: 34
-                                height: 34
-                                anchors.verticalCenter: parent.verticalCenter
+                                Layout.preferredWidth: 40
+                                Layout.preferredHeight: 40
                                 source: modelData.icon
                                 smooth: true
                                 fillMode: Image.PreserveAspectFit
                             }
 
                             Text {
-                                anchors.verticalCenter: parent.verticalCenter
+                                Layout.fillWidth: true
                                 text: modelData.label
                                 color: Theme.text
                                 font.family: Theme.uiFont
-                                font.pixelSize: 19
+                                font.pixelSize: 20
                                 font.weight: Font.Medium
+                                verticalAlignment: Text.AlignVCenter
                             }
 
-                            Item { width: 1; height: 1 }
-
                             Text {
-                                anchors.right: parent.right
-                                anchors.rightMargin: 4
-                                anchors.verticalCenter: parent.verticalCenter
+                                Layout.preferredWidth: 62
                                 text: modelData.shortcut
                                 color: Theme.spotlightKeyText
                                 font.family: Theme.uiFont
                                 font.pixelSize: 19
                                 font.weight: Font.Medium
+                                horizontalAlignment: Text.AlignRight
+                                verticalAlignment: Text.AlignVCenter
                             }
                         }
 
