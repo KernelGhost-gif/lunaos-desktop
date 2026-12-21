@@ -1,4 +1,4 @@
-// LunaOS Scoped Filesystem Browser Service (for Files app)
+// LunaOS Scoped Filesystem Browser Service (for Files app and Spotlight)
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
@@ -25,6 +25,11 @@ public:
     Q_INVOKABLE void openPath(const QString &path);
     Q_INVOKABLE void goUp();
     Q_INVOKABLE void setFilter(const QString &query);
+
+    // Name-only search, bounded by both result count and scan time.
+    // Results stay inside the user's home directory; hidden folders are skipped.
+    Q_INVOKABLE QVariantList searchFiles(const QString &query) const;
+    Q_INVOKABLE bool openFile(const QString &path) const;
 
 signals:
     void directoryChanged();
