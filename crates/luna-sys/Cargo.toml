@@ -1,0 +1,13 @@
+[package]
+name = "luna-sys"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+libc.workspace = true
+luna-policyc = { path = "../luna-policyc" }
+
+[lints]
+workspace = true

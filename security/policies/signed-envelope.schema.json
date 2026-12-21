@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lunaos.dev/schemas/signed-envelope-v1.json",
+  "title": "LunaOS Signed Application Metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["metadata_version", "expires_at", "fsverity_digest", "manifest"],
+  "properties": {
+    "metadata_version": { "type": "integer", "minimum": 1 },
+    "expires_at": { "type": "integer", "minimum": 1 },
+    "fsverity_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "manifest": { "$ref": "https://lunaos.dev/schemas/app-manifest-v1.json" }
+  }
+}

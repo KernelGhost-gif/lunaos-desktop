@@ -1,0 +1,9 @@
+# LunaOS release kernel command line reference
+# The bootloader must authenticate this configuration as part of the signed
+# boot metadata. Kernel command-line editing must be protected by Secure Boot.
+
+lsm=landlock,lockdown,yama,integrity,selinux security=selinux lockdown=confidentiality
+
+# SELinux is built in, cannot be disabled through selinux=0, and permissive
+# development support is disabled in the release kernel configuration.
+# Do not add enforcing=0, selinux=0, init=/bin/sh, or debug-oriented overrides.

@@ -1,0 +1,47 @@
+name: LunaOS fuzz smoke
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lunaos-fuzz-smoke-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: libFuzzer security invariant smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Fetch source using SHA-256 Git object format
+        env:
+          REF: ${{ github.ref }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          git init --object-format=sha256 --initial-branch=ci
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags origin "$REF"
+          git checkout --detach "$EVENT_SHA"
+
+      - name: Install nightly and cargo-fuzz
+        run: |
+          rustup toolchain install nightly --profile minimal
+          cargo install cargo-fuzz --locked
+          cargo +nightly fuzz --version
+
+      - name: Fuzz signed manifest envelope
+        run: cargo +nightly fuzz run fuzz_manifest_envelope -- -max_total_time=45 -max_len=4096
+
+      - name: Fuzz policy compiler and BPF verifier
+        run: cargo +nightly fuzz run fuzz_policy_compiler -- -max_total_time=45 -max_len=4096
+
+      - name: Fuzz portal IPC and capability invariants
+        run: cargo +nightly fuzz run fuzz_portal_ipc -- -max_total_time=45 -max_len=4096
+
+      - name: Fuzz SSRF and egress filter
+        run: cargo +nightly fuzz run fuzz_egress_filter -- -max_total_time=45 -max_len=4096

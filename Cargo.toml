@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/luna-policyc",
+    "crates/luna-portald",
+    "crates/luna-egressd",
+    "crates/luna-sys",
+    "crates/luna-launchd",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+rust-version = "1.85"
+
+[workspace.dependencies]
+libc = "0.2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+subtle = "2.6"
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std"] }
+proptest = "1.6"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
+[workspace.lints.clippy]
+all = "warn"

@@ -1,0 +1,55 @@
+name: LunaOS nightly deep fuzz
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lunaos-nightly-fuzz
+  cancel-in-progress: false
+
+jobs:
+  deep-fuzz:
+    name: Extended libFuzzer campaigns
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - name: Fetch source using SHA-256 Git object format
+        env:
+          REF: ${{ github.ref }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          git init --object-format=sha256 --initial-branch=ci
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags origin "$REF"
+          git checkout --detach "$EVENT_SHA"
+
+      - name: Install nightly and cargo-fuzz
+        run: |
+          rustup toolchain install nightly --profile minimal
+          cargo install cargo-fuzz --locked
+
+      - name: Run extended fuzz campaigns
+        run: |
+          set +e
+          status=0
+          for target in fuzz_manifest_envelope fuzz_policy_compiler fuzz_portal_ipc fuzz_egress_filter; do
+            cargo +nightly fuzz run "$target" -- -max_total_time=900 -max_len=16384 -artifact_prefix="artifacts/$target-" || status=1
+          done
+          exit "$status"
+
+      - name: Upload crashes and fuzz artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lunaos-nightly-fuzz-artifacts
+          path: |
+            artifacts/
+            fuzz/artifacts/
+            fuzz/corpus/
+          if-no-files-found: warn
+          retention-days: 30

@@ -1,0 +1,51 @@
+name: LunaOS hostile kernel regression
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lunaos-hostile-kernel-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hostile-kernel-sandbox-tests:
+    name: Live Landlock, seccomp and FD enforcement
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Fetch source using SHA-256 Git object format
+        env:
+          REF: ${{ github.ref }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          git init --object-format=sha256 --initial-branch=ci
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags origin "$REF"
+          git checkout --detach "$EVENT_SHA"
+
+      - name: Install Rust toolchain and GCC
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustc --version
+          gcc --version
+
+      - name: Build all seven freestanding hostile binaries
+        run: bash tests/hostile-corpus/build-corpus.sh
+
+      - name: Run live kernel enforcement probes
+        run: cargo test -p luna-sys --test live_kernel -- --nocapture --test-threads=1
+
+      - name: Run all seven hostile applications inside the generated policies
+        run: cargo test -p luna-sys --test hostile_corpus -- --nocapture --test-threads=1
+
+      - name: Print live enforcement matrix
+        if: always()
+        run: |
+          echo "LIVE ENFORCED ON THIS RUNNER: Landlock filesystem policy (required ABI >= 5); seccomp-BPF arch guard/default kill; socket syscall denial with SIGSYS; close_range FD scrub; ungranted exec denial."
+          echo "PURE-CORE VERIFIED SEPARATELY: app policy compilation, portal token state transitions, IP/host allow-list classification, signed metadata and monotonic version gate."
+          echo "DEFERRED TO MILESTONE 2: SELinux enforcing kernel policy; user/PID/mount/network namespaces and UID/GID maps; privileged cgroup v2 limits; dm-verity/fs-verity image boot; UEFI Secure Boot/TPM; KVM microVM guest boot and authenticated vsock; real Wayland compositor portal."

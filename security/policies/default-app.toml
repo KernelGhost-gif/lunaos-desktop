@@ -1,0 +1,50 @@
+# LunaOS default untrusted application policy
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# SPECIFICATION ONLY: no runtime policy loader currently consumes this file.
+# The launcher must fail closed until every field below has an enforcing
+# implementation and matching positive/negative integration tests.
+
+schema_version = 1
+app_id = "org.lunaos.example"
+trust_level = "untrusted"
+
+[isolation]
+backend = "orbit"
+user_namespace = true
+pid_namespace = true
+mount_namespace = true
+ipc_namespace = true
+uts_namespace = true
+network_namespace = true
+network_mode = "none"
+
+[filesystem]
+read_only_paths = ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc"]
+read_write_paths = ["/var/lib/lunaos-app", "/tmp"]
+host_paths = []
+
+[permissions]
+camera = false
+microphone = false
+screen_capture = false
+clipboard_read = false
+clipboard_write = false
+location = false
+notifications = false
+removable_devices = false
+
+[sandbox]
+selinux_domain = "lunaos_app_t"
+landlock = "required"
+seccomp_profile = "strict-desktop-v1"
+capabilities = []
+devices = []
+inherited_descriptors = []
+
+[resources]
+memory_max_bytes = 536870912
+memory_swap_max_bytes = 0
+pids_max = 128
+cpu_quota_percent = 100
+io_weight = 100

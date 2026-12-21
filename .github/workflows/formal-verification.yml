@@ -1,0 +1,72 @@
+name: LunaOS formal verification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lunaos-kani-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kani:
+    name: Kani (${{ matrix.label }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: policyc-tier-and-cgroup
+            package: luna-policyc
+            harness: confinement::kani_proofs::verify_tier_latch_and_cgroup_attenuation
+          - label: policyc-landlock-paths
+            package: luna-policyc
+            harness: kani_proofs::verify_landlock_path_confinement
+          - label: policyc-seccomp-x86_64
+            package: luna-policyc
+            harness: kani_proofs::verify_seccomp_x86_64_invariants
+          - label: policyc-seccomp-aarch64
+            package: luna-policyc
+            harness: kani_proofs::verify_seccomp_aarch64_invariants
+          - label: portald
+            package: luna-portald
+            harness: ""
+          - label: egressd
+            package: luna-egressd
+            harness: ""
+          - label: launchd
+            package: luna-launchd
+            harness: ""
+    steps:
+      - name: Fetch source using SHA-256 Git object format
+        env:
+          REF: ${{ github.ref }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          git init --object-format=sha256 --initial-branch=ci
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags origin "$REF"
+          git checkout --detach "$EVENT_SHA"
+
+      - name: Install Kani verifier
+        run: |
+          rustup toolchain install stable --profile minimal
+          cargo install --locked kani-verifier
+          cargo kani setup
+          cargo kani --version
+
+      - name: Run Kani proofs
+        env:
+          PACKAGE: ${{ matrix.package }}
+          HARNESS: ${{ matrix.harness }}
+        run: |
+          if [ -n "$HARNESS" ]; then
+            timeout -k 10 300 cargo kani -p "$PACKAGE" --default-unwind 12 --harness "$HARNESS"
+          else
+            timeout -k 10 300 cargo kani -p "$PACKAGE" --default-unwind 12
+          fi
