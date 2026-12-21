@@ -205,8 +205,9 @@ Item {
         onPromptRequested: root.promptOpen = true
     }
 
-    // Spotlight overlay
+    // Spotlight launcher
     Spotlight {
+        id: spotlight
         opened: root.spotlightOpen
         onClosed: root.spotlightOpen = false
         onLaunchApp: function(appId) { root.launchApp(appId) }
@@ -220,9 +221,54 @@ Item {
     }
 
     // Keyboard shortcuts
-    Shortcut { sequence: "Ctrl+Space"; onActivated: root.spotlightOpen = !root.spotlightOpen }
-    Shortcut { sequence: "Ctrl+K"; onActivated: root.spotlightOpen = !root.spotlightOpen }
-    Shortcut { sequence: "Escape"; onActivated: { root.spotlightOpen = false; root.controlCenterOpen = false; root.promptOpen = false } }
+    Shortcut {
+        sequence: "Meta+Space"
+        context: Qt.ApplicationShortcut
+        onActivated: root.spotlightOpen = !root.spotlightOpen
+    }
+    Shortcut {
+        sequence: "Ctrl+Space"
+        context: Qt.ApplicationShortcut
+        onActivated: root.spotlightOpen = !root.spotlightOpen
+    }
+    Shortcut {
+        sequence: "Ctrl+K"
+        context: Qt.ApplicationShortcut
+        onActivated: root.spotlightOpen = !root.spotlightOpen
+    }
+    Shortcut {
+        sequence: "Ctrl+0"
+        context: Qt.ApplicationShortcut
+        enabled: root.spotlightOpen
+        onActivated: spotlight.setMode("all")
+    }
+    Shortcut {
+        sequence: "Ctrl+1"
+        context: Qt.ApplicationShortcut
+        enabled: root.spotlightOpen
+        onActivated: spotlight.setMode("apps")
+    }
+    Shortcut {
+        sequence: "Ctrl+2"
+        context: Qt.ApplicationShortcut
+        enabled: root.spotlightOpen
+        onActivated: spotlight.setMode("files")
+    }
+    Shortcut {
+        sequence: "Ctrl+3"
+        context: Qt.ApplicationShortcut
+        enabled: root.spotlightOpen
+        onActivated: spotlight.setMode("actions")
+    }
+    Shortcut {
+        sequence: "Escape"
+        context: Qt.ApplicationShortcut
+        onActivated: {
+            root.spotlightOpen = false
+            root.controlCenterOpen = false
+            root.promptOpen = false
+        }
+    }
 
     Timer {
         interval: 1500
