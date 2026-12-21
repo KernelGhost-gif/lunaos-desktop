@@ -1,4 +1,4 @@
-// Modern System Settings — Appearance, Drivers & Hardware, App Compatibility
+// Modern System Settings — Appearance, Spotlight, Drivers and App Compatibility
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import QtQuick.Controls
@@ -26,6 +26,7 @@ RowLayout {
             Repeater {
                 model: [
                     { id: "appearance", label: "Appearance", icon: "../assets/app-icons/settings.svg" },
+                    { id: "spotlight", label: "Spotlight", icon: "../assets/app-icons/search.svg" },
                     { id: "hardware", label: "Hardware & Drivers", icon: "../assets/app-icons/photos.svg" },
                     { id: "compat", label: "App Support", icon: "../assets/app-icons/apps.svg" }
                 ]
@@ -37,6 +38,7 @@ RowLayout {
                         AppIcon { width: 20; height: 20; source: modelData.icon; fullArtwork: true }
                         Text { text: modelData.label; color: Theme.text; font.pixelSize: 13; font.weight: root.section === modelData.id ? Font.DemiBold : Font.Normal }
                     }
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: root.section = modelData.id }
                 }
             }
@@ -58,6 +60,7 @@ RowLayout {
 
             Text {
                 text: root.section === "appearance" ? "Appearance"
+                     : root.section === "spotlight" ? "Spotlight"
                      : root.section === "hardware" ? "Hardware & Drivers" : "App Support"
                 color: Theme.text; font.pixelSize: 22; font.weight: Font.Bold
             }
@@ -91,10 +94,11 @@ RowLayout {
                         anchors.fill: parent; anchors.margins: 16; spacing: 12
                         Text { Layout.fillWidth: true; text: "Accent Color"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
                         Repeater {
-                            model: ["#0A84FF", "#32ADE6", "#5E5CE6", "#30D158"]
+                            model: ["#0A84FF", "#32ADE6", "#5E5CE6", "#30D158", "#FF6482", "#FFB340"]
                             delegate: Rectangle {
                                 width: 22; height: 22; radius: 11; color: modelData
                                 border.width: luna.accentIndex === index ? 2 : 0; border.color: Theme.text
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: luna.accentIndex = index }
                             }
                         }
@@ -123,6 +127,138 @@ RowLayout {
                             }
                         }
                     }
+                }
+            }
+
+            // SPOTLIGHT CUSTOMIZATION
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: root.section === "spotlight"
+                spacing: 12
+
+                GlassPanel {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 122
+                    panelRadius: 14
+
+                    ColumnLayout {
+                        anchors.fill: parent; anchors.margins: 15; spacing: 9
+                        ColumnLayout {
+                            spacing: 2
+                            Text { text: "Surface style"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                            Text { text: "Choose a subtle glass treatment for the launcher."; color: Theme.textMuted; font.pixelSize: 10 }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Repeater {
+                                model: [
+                                    { label: "Frost", desc: "Clear glass", color: "#75BFE8" },
+                                    { label: "Aurora", desc: "Cool spectrum", color: "#8278E8" },
+                                    { label: "Slate", desc: "Quiet contrast", color: "#70839C" }
+                                ]
+                                delegate: Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 52
+                                    radius: 11
+                                    color: luna.spotlightStyle === index ? Theme.accentSoft : Theme.controlBg
+                                    border.color: luna.spotlightStyle === index ? Theme.accent : Theme.border
+                                    border.width: 1
+                                    RowLayout {
+                                        anchors.fill: parent; anchors.leftMargin: 9; spacing: 8
+                                        Rectangle {
+                                            width: 24; height: 24; radius: 8
+                                            gradient: Gradient {
+                                                GradientStop { position: 0.0; color: Qt.lighter(modelData.color, 1.3) }
+                                                GradientStop { position: 1.0; color: modelData.color }
+                                            }
+                                            border.color: "#55FFFFFF"; border.width: 1
+                                        }
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 1
+                                            Text { text: modelData.label; color: Theme.text; font.pixelSize: 11; font.weight: Font.DemiBold }
+                                            Text { text: modelData.desc; color: Theme.textMuted; font.pixelSize: 9 }
+                                        }
+                                    }
+                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { onTapped: luna.spotlightStyle = index }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                GlassPanel {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 92
+                    panelRadius: 14
+
+                    ColumnLayout {
+                        anchors.fill: parent; anchors.margins: 15; spacing: 8
+                        Text { text: "Panel width"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Repeater {
+                                model: ["Compact", "Balanced", "Wide"]
+                                delegate: Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 34
+                                    radius: 10
+                                    color: luna.spotlightWidth === index ? Theme.accentSoft : Theme.controlBg
+                                    border.color: luna.spotlightWidth === index ? Theme.accent : Theme.border
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: modelData
+                                        color: luna.spotlightWidth === index ? Theme.text : Theme.textMuted
+                                        font.pixelSize: 11
+                                        font.weight: luna.spotlightWidth === index ? Font.DemiBold : Font.Medium
+                                    }
+                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { onTapped: luna.spotlightWidth = index }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                GlassPanel {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 76
+                    panelRadius: 14
+
+                    RowLayout {
+                        anchors.fill: parent; anchors.margins: 15; spacing: 12
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 3
+                            Text { text: "Quick suggestions"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                            Text { text: "Show favourite apps and actions before you type."; color: Theme.textMuted; font.pixelSize: 10 }
+                        }
+                        Rectangle {
+                            width: 42; height: 24; radius: 12
+                            color: luna.spotlightSuggestions ? Theme.accent : Theme.controlBg
+                            border.color: luna.spotlightSuggestions ? Theme.accent : Theme.border
+                            Rectangle {
+                                width: 18; height: 18; radius: 9
+                                y: 3
+                                x: luna.spotlightSuggestions ? 21 : 3
+                                color: "#FFFFFF"
+                                Behavior on x { NumberAnimation { duration: Theme.motionFast } }
+                            }
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: luna.spotlightSuggestions = !luna.spotlightSuggestions }
+                        }
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: "Open with Super + Space. Use Ctrl + 1 / 2 / 3 to switch between Apps, Files and Actions. File search matches names in your home folder and does not read file contents."
+                    color: Theme.textMuted
+                    font.pixelSize: 10
+                    wrapMode: Text.WordWrap
                 }
             }
 
