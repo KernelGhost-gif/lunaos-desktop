@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="48%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="46%" r="44%">
+      <stop offset="0%" stop-color="#BAE6FD" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#1E1B4B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="moon" x1="25" y1="22" x2="96" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#DBEAFE"/>
+      <stop offset="100%" stop-color="#93C5FD"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#halo)"/>
+  <rect x="4" y="4" width="120" height="58" rx="28" fill="url(#sheen)"/>
+  <!-- Sculptural orbital halo -->
+  <ellipse cx="64" cy="66" rx="42" ry="18" fill="none" stroke="#FFFFFF" stroke-opacity="0.26" stroke-width="2" transform="rotate(-22 64 66)"/>
+  <!-- Luminous crescent -->
+  <path d="M90 77A30 30 0 0 1 53 33 30 30 0 1 0 90 77Z" fill="url(#moon)"/>
+  <circle cx="80" cy="44" r="5" fill="#6EE7B7"/>
+  <circle cx="38" cy="36" r="2.2" fill="#FFFFFF" opacity="0.8"/>
+  <circle cx="96" cy="34" r="1.8" fill="#FFFFFF" opacity="0.65"/>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="none" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="1.5"/>
+</svg>

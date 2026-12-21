@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60B8FF"/>
+      <stop offset="100%" stop-color="#1A6EFF"/>
+    </linearGradient>
+    <linearGradient id="backTab" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#DCEBFF"/>
+    </linearGradient>
+    <linearGradient id="front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9BE2FF"/>
+      <stop offset="18%" stop-color="#62C1FF"/>
+      <stop offset="100%" stop-color="#2196F3"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="4" y="4" width="120" height="58" rx="28" fill="url(#sheen)"/>
+  <!-- Folder back tab -->
+  <path d="M22 36a10 10 0 0 1 10-10h21c4 0 7 2 9 5l4 6h30a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10H32a10 10 0 0 1-10-10Z" fill="url(#backTab)" opacity="0.92"/>
+  <!-- Crisp paper sheet peeking out -->
+  <rect x="30" y="34" width="68" height="28" rx="5" fill="url(#paper)"/>
+  <rect x="30" y="40" width="68" height="2" fill="#BFD9FF" opacity="0.65"/>
+  <!-- Soft contact shadow -->
+  <rect x="20" y="44" width="88" height="58" rx="11" fill="#0B2E6B" opacity="0.28"/>
+  <!-- Front glossy folder flap -->
+  <rect x="20" y="42" width="88" height="56" rx="11" fill="url(#front)"/>
+  <rect x="20" y="42" width="88" height="22" rx="11" fill="url(#sheen)"/>
+  <rect x="21" y="43" width="86" height="54" rx="10" fill="none" stroke="#FFFFFF" stroke-opacity="0.42" stroke-width="1.5"/>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="none" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="1.5"/>
+</svg>

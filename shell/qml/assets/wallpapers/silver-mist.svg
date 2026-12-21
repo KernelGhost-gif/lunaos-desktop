@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="lightSky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EFF6FF"/>
+      <stop offset="50%" stop-color="#DBEAFE"/>
+      <stop offset="100%" stop-color="#E0E7FF"/>
+    </linearGradient>
+    <linearGradient id="lightWave1" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.42"/>
+      <stop offset="55%" stop-color="#818CF8" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#C084FC" stop-opacity="0.38"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#lightSky)"/>
+  <path d="M-60 640 C420 420, 820 790, 1340 520 C1620 380, 1800 460, 2000 320 L2000 1160 L-60 1160 Z" fill="url(#lightWave1)"/>
+  <path d="M-60 810 C480 640, 960 920, 1480 690 C1720 590, 1880 650, 2020 580 L2020 1160 L-60 1160 Z" fill="#FFFFFF" opacity="0.58"/>
+</svg>

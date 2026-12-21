@@ -1,0 +1,10 @@
+#!/bin/sh
+# LunaOS unprivileged Wayland desktop session wrapper
+# SPDX-License-Identifier: GPL-3.0-only
+set -eu
+
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-eglfs}"
+export QT_QUICK_CONTROLS_STYLE="${QT_QUICK_CONTROLS_STYLE:-Basic}"
+export XDG_SESSION_TYPE="wayland"
+
+exec /opt/lunaos/bin/lunaos-desktop --socket-name "${LUNAOS_WAYLAND_SOCKET:-lunaos-0}" "$@"

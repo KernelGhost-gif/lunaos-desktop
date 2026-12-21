@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="gear" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+    <linearGradient id="hub" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.44"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="4" y="4" width="120" height="58" rx="28" fill="url(#sheen)"/>
+  <!-- Precision gear shadow -->
+  <circle cx="64" cy="67" r="36" fill="#0F172A" opacity="0.28"/>
+  <!-- Outer teeth ring -->
+  <g transform="translate(64,64)">
+    <g fill="url(#gear)">
+      <rect x="-8" y="-44" width="16" height="88" rx="5"/>
+      <rect x="-8" y="-44" width="16" height="88" rx="5" transform="rotate(45)"/>
+      <rect x="-8" y="-44" width="16" height="88" rx="5" transform="rotate(90)"/>
+      <rect x="-8" y="-44" width="16" height="88" rx="5" transform="rotate(135)"/>
+      <circle r="34"/>
+    </g>
+    <circle r="22" fill="url(#hub)"/>
+    <circle r="11" fill="url(#gear)"/>
+    <circle r="5" fill="#334155"/>
+  </g>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1.5"/>
+</svg>

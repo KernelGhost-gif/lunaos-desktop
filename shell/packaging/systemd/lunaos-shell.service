@@ -1,0 +1,23 @@
+# LunaOS unprivileged Wayland desktop shell unit
+# SPDX-License-Identifier: GPL-3.0-only
+[Unit]
+Description=LunaOS Wayland Desktop Shell
+After=dbus.service seatd.service
+
+[Service]
+Type=simple
+User=luna
+Group=luna
+ExecStart=/opt/lunaos/bin/lunaos-session
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=graphical.target

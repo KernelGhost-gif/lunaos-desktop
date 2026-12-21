@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#34E89E"/>
+      <stop offset="52%" stop-color="#0EA57A"/>
+      <stop offset="100%" stop-color="#0B6E75"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="22%" r="62%">
+      <stop offset="0%" stop-color="#A7F3D0" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#0B6E75" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#D1FAE5"/>
+    </linearGradient>
+    <linearGradient id="shieldHalf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#064E3B" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#glow)"/>
+  <rect x="4" y="4" width="120" height="58" rx="28" fill="url(#sheen)"/>
+  <!-- Ambient shadow behind shield -->
+  <path d="M64 24 96 36v26c0 22-14 38-32 45-18-7-32-23-32-45V36l32-12Z" fill="#043B2E" opacity="0.32" transform="translate(0,4)"/>
+  <!-- Sculpted glass shield -->
+  <path d="M64 22 96 34v27c0 22-14 39-32 46-18-7-32-24-32-46V34l32-12Z" fill="url(#shield)"/>
+  <path d="M64 22 96 34v27c0 22-14 39-32 46V22Z" fill="url(#shieldHalf)"/>
+  <path d="M51 64l9 9 18-20" fill="none" stroke="#059669" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="none" stroke="#FFFFFF" stroke-opacity="0.36" stroke-width="1.5"/>
+</svg>

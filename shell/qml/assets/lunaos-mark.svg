@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="lunaGrad" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#BAE6FD"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+  </defs>
+  <path d="M51 39.2A21.5 21.5 0 0 1 24.8 13 21.5 21.5 0 1 0 51 39.2Z" fill="url(#lunaGrad)"/>
+  <circle cx="43.5" cy="19.5" r="4.2" fill="#30D158"/>
+</svg>
