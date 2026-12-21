@@ -10,7 +10,9 @@
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QUrl>
+#include <QStringList>
 #include <QVariantMap>
+#include <QVector>
 
 #include <algorithm>
 
