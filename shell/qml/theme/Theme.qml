@@ -55,7 +55,7 @@ QtObject {
     readonly property color accentText: "#FFFFFF"
 
     // Spotlight's Frost, Aurora and Slate surfaces stay quiet behind content.
-    readonly property int spotlightWidth: [620, 720, 820][clamp(spotlightWidthIndex, 0, 2)]
+    readonly property int spotlightWidth: [840, 1040, 1240][clamp(spotlightWidthIndex, 0, 2)]
     readonly property color spotlightSurface: reducedTransparency
         ? (darkMode ? "#F0181A1F" : "#F4F7F8FA")
         : spotlightStyleIndex === 1
