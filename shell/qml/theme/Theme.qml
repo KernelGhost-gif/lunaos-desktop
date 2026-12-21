@@ -58,7 +58,11 @@ QtObject {
     readonly property int spotlightWidth: [620, 720, 820][clamp(spotlightWidthIndex, 0, 2)]
     readonly property color spotlightSurface: reducedTransparency
         ? (darkMode ? "#F0181A1F" : "#F4F7F8FA")
-        : (darkMode ? "#E91D1E22" : "#EAF8FAFC")
+        : spotlightStyleIndex === 1
+            ? (darkMode ? "#E91B1C2A" : "#EAF4F6FF")
+            : spotlightStyleIndex === 2
+                ? (darkMode ? "#E8202227" : "#EAF3F5F7")
+                : (darkMode ? "#E91D1E22" : "#EAF8FAFC")
     readonly property color spotlightSearchSurface: reducedTransparency
         ? (darkMode ? "#F008090B" : "#F7FAFBFD")
         : (darkMode ? "#F008090B" : "#F1FFFFFF")
