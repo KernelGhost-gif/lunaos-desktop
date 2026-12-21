@@ -4,11 +4,17 @@
 #include "LunaState.h"
 
 #include <QDateTime>
+#include <QSettings>
 #include <algorithm>
 
 LunaState::LunaState(QObject *parent)
     : QObject(parent)
 {
+    const QSettings settings;
+    m_spotlightStyle = std::clamp(settings.value(QStringLiteral("spotlight/style"), 0).toInt(), 0, 2);
+    m_spotlightWidth = std::clamp(settings.value(QStringLiteral("spotlight/width"), 1).toInt(), 0, 2);
+    m_spotlightSuggestions = settings.value(QStringLiteral("spotlight/suggestions"), true).toBool();
+
     updateClock();
     m_clockTimer.setInterval(15000);
     connect(&m_clockTimer, &QTimer::timeout, this, &LunaState::updateClock);
@@ -48,7 +54,7 @@ void LunaState::setDarkMode(bool value)
 
 void LunaState::setAccentIndex(int index)
 {
-    const int clamped = std::clamp(index, 0, 3);
+    const int clamped = std::clamp(index, 0, 5);
     if (m_accentIndex == clamped) {
         return;
     }
@@ -111,6 +117,38 @@ void LunaState::setBrightness(int value)
     }
     m_brightness = clamped;
     emit displayChanged();
+}
+
+void LunaState::setSpotlightStyle(int value)
+{
+    const int clamped = std::clamp(value, 0, 2);
+    if (m_spotlightStyle == clamped) {
+        return;
+    }
+    m_spotlightStyle = clamped;
+    QSettings().setValue(QStringLiteral("spotlight/style"), m_spotlightStyle);
+    emit spotlightSettingsChanged();
+}
+
+void LunaState::setSpotlightWidth(int value)
+{
+    const int clamped = std::clamp(value, 0, 2);
+    if (m_spotlightWidth == clamped) {
+        return;
+    }
+    m_spotlightWidth = clamped;
+    QSettings().setValue(QStringLiteral("spotlight/width"), m_spotlightWidth);
+    emit spotlightSettingsChanged();
+}
+
+void LunaState::setSpotlightSuggestions(bool value)
+{
+    if (m_spotlightSuggestions == value) {
+        return;
+    }
+    m_spotlightSuggestions = value;
+    QSettings().setValue(QStringLiteral("spotlight/suggestions"), m_spotlightSuggestions);
+    emit spotlightSettingsChanged();
 }
 
 void LunaState::cycleWallpaper()
