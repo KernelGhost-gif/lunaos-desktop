@@ -1,0 +1,79 @@
+#!/bin/sh
+# LunaOS App Compatibility & Hardware Inspection Helper
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Provides clean, fail-closed access to Flatpak and isolated Ubuntu/Debian
+# compatibility containers without modifying the immutable OS root.
+set -eu
+
+cmd="${1:-status}"
+if [ $# -gt 0 ]; then
+  shift
+fi
+
+check_tool() {
+  if command -v "$1" >/dev/null 2>&1; then
+    printf "  %-12s available (%s)\n" "$1" "$(command -v "$1")"
+  else
+    printf "  %-12s not installed\n" "$1"
+  fi
+}
+
+list_drivers() {
+  echo "LunaOS detected hardware interfaces:"
+  for cls in drm net sound power_supply; do
+    path="/sys/class/$cls"
+    if [ -d "$path" ]; then
+      items=$(ls -1 "$path" 2>/dev/null | tr '\n' ' ')
+      printf "  %-14s %s\n" "$cls:" "${items:-none}"
+    else
+      printf "  %-14s unavailable\n" "$cls:"
+    fi
+  done
+}
+
+case "$cmd" in
+  status)
+    echo "LunaOS app compatibility runtimes:"
+    check_tool flatpak
+    check_tool distrobox
+    check_tool podman
+    check_tool bwrap
+    check_tool Xwayland
+    check_tool apt
+    echo ""
+    list_drivers
+    ;;
+  list-drivers)
+    list_drivers
+    ;;
+  install-flatpak)
+    if ! command -v flatpak >/dev/null 2>&1; then
+      echo "ERROR: flatpak is not installed. Refusing unsafe fallback." >&2
+      exit 1
+    fi
+    if [ $# -lt 1 ]; then
+      echo "Usage: luna-pkg install-flatpak <app-id>" >&2
+      exit 2
+    fi
+    exec flatpak install --user flathub "$1"
+    ;;
+  ubuntu-exec)
+    if ! command -v distrobox >/dev/null 2>&1; then
+      echo "ERROR: distrobox (with podman) is required for Ubuntu container apps." >&2
+      exit 1
+    fi
+    exec distrobox enter luna-ubuntu -- "$@"
+    ;;
+  debian-exec)
+    if ! command -v distrobox >/dev/null 2>&1; then
+      echo "ERROR: distrobox (with podman) is required for Debian container apps." >&2
+      exit 1
+    fi
+    exec distrobox enter luna-debian -- "$@"
+    ;;
+  *)
+    echo "Usage: luna-pkg {status|list-drivers|install-flatpak <id>|ubuntu-exec <cmd>|debian-exec <cmd>}" >&2
+    exit 2
+    ;;
+esac
