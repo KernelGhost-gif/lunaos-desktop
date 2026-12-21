@@ -11,6 +11,11 @@ QtObject {
     property bool reducedTransparency: false
     property bool reducedMotion: false
 
+    // Spotlight preferences are supplied by LunaState and are user-configurable.
+    property int spotlightStyleIndex: 0
+    property int spotlightWidthIndex: 1
+    property bool spotlightSuggestions: true
+
     // Translucent Liquid Glass surfaces (latest macOS crystal style)
     readonly property color desktopBg: darkMode ? "#07132D" : "#DCE6F5"
     readonly property color menuBarBg: reducedTransparency
@@ -44,12 +49,28 @@ QtObject {
     readonly property color textMuted: darkMode ? "#B6C0D2" : "#475569"
     readonly property color textDim: darkMode ? "#828DA3" : "#64748B"
 
-    // Semantic accents
-    readonly property color accent: ["#0A84FF", "#32ADE6", "#5E5CE6", "#30D158"][clamp(accentIndex, 0, 3)]
-    readonly property color accentSoft: ["#380A84FF", "#3432ADE6", "#385E5CE6", "#3430D158"][clamp(accentIndex, 0, 3)]
+    // Six restrained semantic accents; one accent is used at a time.
+    readonly property color accent: ["#0A84FF", "#32ADE6", "#5E5CE6", "#30D158", "#FF6482", "#FFB340"][clamp(accentIndex, 0, 5)]
+    readonly property color accentSoft: ["#380A84FF", "#3432ADE6", "#385E5CE6", "#3430D158", "#34FF6482", "#34FFB340"][clamp(accentIndex, 0, 5)]
     readonly property color accentText: "#FFFFFF"
 
-    // Quiet semantic colors
+    // Spotlight's Frost, Aurora and Slate surfaces stay quiet behind content.
+    readonly property int spotlightWidth: [560, 660, 760][clamp(spotlightWidthIndex, 0, 2)]
+    readonly property color spotlightSurface: spotlightStyleIndex === 1
+        ? (darkMode ? "#E21A2540" : "#EAF4F8FF")
+        : spotlightStyleIndex === 2
+            ? (darkMode ? "#F0182131" : "#F2F7F9FC")
+            : (darkMode ? "#E31D2A40" : "#E8F7FAFF")
+    readonly property color spotlightBorder: spotlightStyleIndex === 2
+        ? (darkMode ? "#42FFFFFF" : "#508396AC")
+        : (darkMode ? "#68FFFFFF" : "#BFFFFFFF")
+    readonly property color spotlightAccentGlow: Qt.rgba(accent.r, accent.g, accent.b, spotlightStyleIndex === 2 ? 0.055 : 0.13)
+    readonly property color spotlightAuroraGlow: spotlightStyleIndex === 1
+        ? (darkMode ? "#285E5CE6" : "#205E5CE6")
+        : "#00000000"
+    readonly property color spotlightSheen: darkMode ? "#27FFFFFF" : "#BFFFFFFF"
+
+    // Quiet semantic accents
     readonly property color ok: darkMode ? "#30D158" : "#248A3D"
     readonly property color okSoft: darkMode ? "#2430D158" : "#1F248A3D"
     readonly property color warn: darkMode ? "#FF9F0A" : "#C96A00"

@@ -20,6 +20,9 @@ class LunaState final : public QObject {
     Q_PROPERTY(bool focusMode READ focusMode WRITE setFocusMode NOTIFY focusModeChanged)
     Q_PROPERTY(int volume READ volume WRITE setVolume NOTIFY audioChanged)
     Q_PROPERTY(int brightness READ brightness WRITE setBrightness NOTIFY displayChanged)
+    Q_PROPERTY(int spotlightStyle READ spotlightStyle WRITE setSpotlightStyle NOTIFY spotlightSettingsChanged)
+    Q_PROPERTY(int spotlightWidth READ spotlightWidth WRITE setSpotlightWidth NOTIFY spotlightSettingsChanged)
+    Q_PROPERTY(bool spotlightSuggestions READ spotlightSuggestions WRITE setSpotlightSuggestions NOTIFY spotlightSettingsChanged)
     Q_PROPERTY(QString activeSlot READ activeSlot CONSTANT)
     Q_PROPERTY(QString kernelPosture READ kernelPosture CONSTANT)
     Q_PROPERTY(QString lsmStack READ lsmStack CONSTANT)
@@ -39,6 +42,9 @@ public:
     bool focusMode() const { return m_focusMode; }
     int volume() const { return m_volume; }
     int brightness() const { return m_brightness; }
+    int spotlightStyle() const { return m_spotlightStyle; }
+    int spotlightWidth() const { return m_spotlightWidth; }
+    bool spotlightSuggestions() const { return m_spotlightSuggestions; }
     QString activeSlot() const { return QStringLiteral("slot-b (verified target)"); }
     QString kernelPosture() const { return QStringLiteral("SELinux enforcing · Landlock ABI 5 · strict-desktop-v1"); }
     QString lsmStack() const { return QStringLiteral("landlock,lockdown,yama,integrity,selinux"); }
@@ -51,6 +57,9 @@ public:
     void setFocusMode(bool value);
     void setVolume(int value);
     void setBrightness(int value);
+    void setSpotlightStyle(int value);
+    void setSpotlightWidth(int value);
+    void setSpotlightSuggestions(bool value);
 
     Q_INVOKABLE void cycleWallpaper();
     Q_INVOKABLE void toggleAppearance();
@@ -64,6 +73,7 @@ signals:
     void focusModeChanged();
     void audioChanged();
     void displayChanged();
+    void spotlightSettingsChanged();
 
 private:
     void updateClock();
@@ -73,12 +83,15 @@ private:
     QString m_clockText;
     QString m_dateText;
     bool m_darkMode = true;
-    int m_accentIndex = 0;      // 0: Sapphire, 1: Cyan, 2: Indigo, 3: Emerald
+    int m_accentIndex = 0;      // 0: Sapphire, 1: Cyan, 2: Indigo, 3: Emerald, 4: Rose, 5: Amber
     int m_wallpaperIndex = 0;   // 0: Midnight Tide, 1: Lunar Horizon, 2: Silver Mist
     bool m_reducedTransparency = false;
     bool m_reducedMotion = false;
     bool m_focusMode = false;
     int m_volume = 72;
     int m_brightness = 84;
+    int m_spotlightStyle = 0;   // 0: Frost, 1: Aurora, 2: Slate
+    int m_spotlightWidth = 1;   // 0: Compact, 1: Balanced, 2: Wide
+    bool m_spotlightSuggestions = true;
     QTimer m_clockTimer;
 };
