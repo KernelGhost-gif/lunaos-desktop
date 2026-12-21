@@ -253,9 +253,39 @@ RowLayout {
                     }
                 }
 
+                GlassPanel {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 88
+                    panelRadius: 14
+
+                    RowLayout {
+                        anchors.fill: parent; anchors.margins: 15; spacing: 12
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 3
+                            Text { text: "Clipboard history"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                            Text { text: "Opt in to collect up to 30 recent text clips in memory for 8 hours."; color: Theme.textMuted; font.pixelSize: 10; wrapMode: Text.WordWrap }
+                        }
+                        Rectangle {
+                            width: 42; height: 24; radius: 12
+                            color: clipboardService.enabled ? Theme.accent : Theme.controlBg
+                            border.color: clipboardService.enabled ? Theme.accent : Theme.border
+                            Rectangle {
+                                width: 18; height: 18; radius: 9
+                                y: 3
+                                x: clipboardService.enabled ? 21 : 3
+                                color: "#FFFFFF"
+                                Behavior on x { NumberAnimation { duration: Theme.motionFast } }
+                            }
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: clipboardService.setEnabled(!clipboardService.enabled) }
+                        }
+                    }
+                }
+
                 Text {
                     Layout.fillWidth: true
-                    text: "Open with Super + Space. Use Ctrl + 1 / 2 / 3 to switch between Apps, Files and Actions. File search matches names in your home folder and does not read file contents."
+                    text: "Open with Super + Space. Use Command + 1 / 2 / 3 / 4 to switch between Applications, Files, Actions and Clipboard. File search matches names in your home folder and does not read file contents."
                     color: Theme.textMuted
                     font.pixelSize: 10
                     wrapMode: Text.WordWrap
