@@ -55,6 +55,21 @@ WaylandCompositor {
                 property: "reducedMotion"
                 value: luna.reducedMotion
             }
+            Binding {
+                target: Theme
+                property: "spotlightStyleIndex"
+                value: luna.spotlightStyle
+            }
+            Binding {
+                target: Theme
+                property: "spotlightWidthIndex"
+                value: luna.spotlightWidth
+            }
+            Binding {
+                target: Theme
+                property: "spotlightSuggestions"
+                value: luna.spotlightSuggestions
+            }
 
             DesktopSurface {
                 id: desktop
