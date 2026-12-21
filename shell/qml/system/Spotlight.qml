@@ -294,13 +294,13 @@ Item {
                             else root.closed()
                             event.accepted = true
                         } else if (event.key === Qt.Key_Down) {
-                            root.selectedIndex = Math.min(root.visibleResults.length - 1, root.selectedIndex + 1)
+                            root.selectedIndex = root.visibleResults.length > 0 ? Math.min(root.visibleResults.length - 1, root.selectedIndex + 1) : 0
                             event.accepted = true
                         } else if (event.key === Qt.Key_Up) {
                             root.selectedIndex = Math.max(0, root.selectedIndex - 1)
                             event.accepted = true
                         } else if (event.key === Qt.Key_Right && root.mode === "browse") {
-                            root.openMode(root.browseModes[(root.selectedIndex + 1) % root.browseModes.length].id)
+                            root.openMode(root.browseModes[Math.max(0, root.selectedIndex)].id)
                             event.accepted = true
                         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                             if (root.visibleResults.length > 0)
@@ -454,12 +454,15 @@ Item {
                     color: Theme.border
                 }
 
-                Column {
-                    anchors.horizontalCenter: parent.horizontalCenter
+                Item {
                     width: parent.width
                     height: parent.height - 52
                     visible: root.mode === "clipboard" && !clipboardService.enabled
-                    spacing: 9
+
+                    Column {
+                        anchors.centerIn: parent
+                        width: parent.width
+                        spacing: 9
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -492,6 +495,7 @@ Item {
                         }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: clipboardService.setEnabled(true) }
+                    }
                     }
                 }
 
