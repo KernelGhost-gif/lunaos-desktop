@@ -236,30 +236,15 @@ Item {
         context: Qt.ApplicationShortcut
         onActivated: root.spotlightOpen = !root.spotlightOpen
     }
-    Shortcut {
-        sequence: "Ctrl+0"
-        context: Qt.ApplicationShortcut
-        enabled: root.spotlightOpen
-        onActivated: spotlight.setMode("all")
-    }
-    Shortcut {
-        sequence: "Ctrl+1"
-        context: Qt.ApplicationShortcut
-        enabled: root.spotlightOpen
-        onActivated: spotlight.setMode("apps")
-    }
-    Shortcut {
-        sequence: "Ctrl+2"
-        context: Qt.ApplicationShortcut
-        enabled: root.spotlightOpen
-        onActivated: spotlight.setMode("files")
-    }
-    Shortcut {
-        sequence: "Ctrl+3"
-        context: Qt.ApplicationShortcut
-        enabled: root.spotlightOpen
-        onActivated: spotlight.setMode("actions")
-    }
+    // macOS Tahoe-style browse mode hotkeys. Ctrl variants are retained for Linux keyboards.
+    Shortcut { sequence: "Meta+1"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("applications") }
+    Shortcut { sequence: "Meta+2"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("files") }
+    Shortcut { sequence: "Meta+3"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("actions") }
+    Shortcut { sequence: "Meta+4"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("clipboard") }
+    Shortcut { sequence: "Ctrl+1"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("applications") }
+    Shortcut { sequence: "Ctrl+2"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("files") }
+    Shortcut { sequence: "Ctrl+3"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("actions") }
+    Shortcut { sequence: "Ctrl+4"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("clipboard") }
     Shortcut {
         sequence: "Escape"
         context: Qt.ApplicationShortcut
