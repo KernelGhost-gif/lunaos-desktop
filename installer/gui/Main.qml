@@ -14,7 +14,7 @@ ApplicationWindow {
     color: "#091321"
 
     property int step: installer.demo ? 1 : 0
-    property string selectedDisk: ""
+    property string selectedDisk: installer.demo ? "/dev/vda" : ""
     property string account: "luna"
     property string password: ""
     property bool eraseConfirmed: false
