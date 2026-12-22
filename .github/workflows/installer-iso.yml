@@ -47,7 +47,7 @@ jobs:
             qt6-base-dev qt6-declarative-dev qt6-wayland-dev qt6-svg-dev \
             qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
             qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml \
-            qml6-module-qtqml-workerscript qml6-module-qtwayland-compositor qml6-module-qtsvg \
+            qml6-module-qtqml-workerscript qml6-module-qtwayland-compositor \
             libqt6svg6 libegl-dev libgl-dev libgl1-mesa-dri xvfb xauth fonts-dejavu-core \
             live-build debootstrap xorriso squashfs-tools grub-pc-bin grub-efi-amd64-bin \
             mtools dosfstools qemu-system-x86 ovmf socat python3-pil
