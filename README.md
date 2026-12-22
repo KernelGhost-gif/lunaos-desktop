@@ -38,3 +38,7 @@ cmake --build shell/build --parallel
 ## License
 
 Original LunaOS project files in this repository are licensed under **GPL-3.0-only**; see [LICENSE](LICENSE).
+
+## Graphical installer preview
+
+A native Qt 6 / QML graphical installer preview is available under [`installer/`](installer/README.md). It shares the guarded whole-disk installation backend with the core LunaOS repository, builds hybrid BIOS/UEFI media, and has a QEMU live-boot screenshot workflow. The image installs a Debian 13-based preview, not a completed or security-certified LunaOS release; see the installer README for limitations.

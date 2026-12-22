@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Run the LunaOS compositor nested on the LightDM X11 seat.
+set -eu
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
+export QT_QUICK_CONTROLS_STYLE="${QT_QUICK_CONTROLS_STYLE:-Basic}"
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=LunaOS
+exec /opt/lunaos/bin/lunaos-desktop --socket-name "${LUNAOS_WAYLAND_SOCKET:-lunaos-0}" "$@"

@@ -1,0 +1,106 @@
+name: LunaOS graphical installer ISO
+
+on:
+  push:
+    branches: ["installer/**"]
+    paths:
+      - "installer/**"
+      - "scripts/installer-qemu-smoke.sh"
+      - "shell/**"
+      - ".github/workflows/installer-iso.yml"
+  pull_request:
+    paths:
+      - "installer/**"
+      - "scripts/installer-qemu-smoke.sh"
+      - "shell/**"
+      - ".github/workflows/installer-iso.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lunaos-graphical-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test-boot:
+    name: Build GUI, create ISO, and boot in QEMU
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - name: Fetch SHA-256 Git object source
+        env:
+          REF: ${{ github.ref }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          git init --object-format=sha256 --initial-branch=ci
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags origin "$REF"
+          git checkout --detach "$EVENT_SHA"
+
+      - name: Install Qt, live-build, and QEMU dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ libssl-dev \
+            qt6-base-dev qt6-declarative-dev qt6-wayland-dev qt6-svg-dev \
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+            qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml \
+            qml6-module-qtqml-workerscript qml6-module-qtwayland-compositor qml6-module-qtsvg \
+            libqt6svg6 libegl-dev libgl-dev libgl1-mesa-dri xvfb xauth fonts-dejavu-core \
+            live-build debootstrap xorriso squashfs-tools grub-pc-bin grub-efi-amd64-bin \
+            mtools dosfstools qemu-system-x86 ovmf socat python3-pil
+
+      - name: Validate sources and installer safety checks
+        run: |
+          bash -n installer/build-iso.sh installer/lib/lunaos-install scripts/installer-qemu-smoke.sh
+          python3 installer/tests/validate-installer.py
+          python3 shell/tests/validate_qml_shell.py
+          python3 scripts/check_security_baseline.py
+
+      - name: Build the LunaOS Qt desktop shell
+        run: |
+          cmake -S shell -B shell/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build shell/build --parallel
+
+      - name: Build the native Qt installer
+        run: |
+          cmake -S installer/gui -B installer/gui/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build installer/gui/build --parallel
+
+      - name: Capture the real installer UI in safe preview mode
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          export QT_QPA_PLATFORM=xcb
+          export LIBGL_ALWAYS_SOFTWARE=1
+          mkdir -p screenshots
+          xvfb-run -a -s "-screen 0 1440x900x24" \
+            ./installer/gui/build/lunaos-installer --demo \
+            --screenshot "$PWD/screenshots/lunaos-desktop-installer-preview.png" \
+            --screenshot-delay 2200
+          test -s screenshots/lunaos-desktop-installer-preview.png
+
+      - name: Build the hybrid BIOS and UEFI installer ISO
+        run: sudo ./installer/build-iso.sh "$PWD/dist"
+
+      - name: Boot the ISO in QEMU and capture the live installer
+        env:
+          LUNAOS_QEMU_BOOT_WAIT: "120"
+        run: |
+          ./scripts/installer-qemu-smoke.sh \
+            dist/lunaos-desktop-installer-amd64.iso \
+            screenshots/lunaos-desktop-installer-boot.png
+
+      - name: Upload installer ISO, checksums, and actual screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunaos-desktop-installer-preview
+          path: |
+            dist/lunaos-desktop-installer-amd64.iso
+            dist/lunaos-desktop-installer-amd64.iso.sha256
+            screenshots/lunaos-desktop-installer-preview.png
+            screenshots/lunaos-desktop-installer-boot.png
+          if-no-files-found: error
+          retention-days: 30

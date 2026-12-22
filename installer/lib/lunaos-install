@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Destructive disk installer for the LunaOS experimental Debian-based preview.
+set -Eeuo pipefail
+
+log() { printf '%s\n' "$*"; }
+progress() { printf 'LUNA_PROGRESS\t%s\t%s\n' "$1" "$2"; }
+die() { log "ERROR: $*" >&2; exit 1; }
+
+[[ $EUID -eq 0 ]] || die "Run this installer through sudo."
+[[ $# -eq 4 ]] || die "Usage: lunaos-install DEVICE HOSTNAME USERNAME base|desktop"
+DISK=$1
+HOSTNAME=$2
+USERNAME=$3
+FLAVOR=$4
+
+[[ -b "$DISK" ]] || die "Target is not a block device: $DISK"
+DISK_NAME=${DISK##*/}
+[[ -e "/sys/class/block/$DISK_NAME" ]] || die "Target is not a physical block device."
+[[ "$(lsblk -dnro TYPE "$DISK")" == "disk" ]] || die "Select a whole disk, not a partition."
+[[ -z "$(lsblk -nrpo MOUNTPOINT "$DISK" | sed '/^[[:space:]]*$/d')" ]] || die "Target has mounted filesystems. Unmount them before continuing."
+[[ "$HOSTNAME" =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] || die "Hostname must use lowercase letters, digits, and hyphens."
+[[ "$USERNAME" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "Username is invalid."
+[[ "$FLAVOR" == "base" || "$FLAVOR" == "desktop" ]] || die "Unknown install profile."
+[[ "${LUNAOS_DISK_ERASE_CONFIRM:-}" == "$DISK" ]] || die "Destructive-operation confirmation is missing or does not match $DISK."
+
+IFS= read -r PASSWORD || true
+[[ -n "$PASSWORD" ]] || die "Account password cannot be empty."
+[[ ${#PASSWORD} -ge 8 ]] || die "Use a password with at least 8 characters."
+[[ "$PASSWORD" != *:* ]] || die "Password cannot contain a colon."
+
+for command in lsblk blockdev wipefs parted partprobe mkfs.vfat mkfs.ext4 debootstrap mount chroot blkid numfmt udevadm; do
+    command -v "$command" >/dev/null 2>&1 || die "Required command is missing: $command"
+done
+
+SIZE_BYTES=$(blockdev --getsize64 "$DISK")
+(( SIZE_BYTES >= 16 * 1024 * 1024 * 1024 )) || die "The selected disk is smaller than the 16 GiB preview minimum."
+
+ROOT=/target
+EFI_PART="${DISK}p2"
+ROOT_PART="${DISK}p3"
+if [[ "$DISK" != *[0-9] ]]; then
+    EFI_PART="${DISK}2"
+    ROOT_PART="${DISK}3"
+fi
+
+cleanup() {
+    set +e
+    for path in "$ROOT/dev/pts" "$ROOT/dev" "$ROOT/proc" "$ROOT/sys" "$ROOT/boot/efi"; do
+        mountpoint -q "$path" && umount -R "$path"
+    done
+    mountpoint -q "$ROOT" && umount -R "$ROOT"
+}
+trap cleanup EXIT
+
+progress 3 "Preparing $DISK"
+log "Target: $DISK ($(numfmt --to=iec --suffix=B "$SIZE_BYTES"))"
+log "Profile: $FLAVOR"
+log "The entire selected disk will be erased."
+wipefs --all --force "$DISK"
+parted --script "$DISK" mklabel gpt
+parted --script "$DISK" mkpart BIOSBOOT 1MiB 3MiB
+parted --script "$DISK" set 1 bios_grub on
+parted --script "$DISK" mkpart ESP fat32 3MiB 515MiB
+parted --script "$DISK" set 2 esp on
+parted --script "$DISK" mkpart ROOT ext4 515MiB 100%
+partprobe "$DISK"
+udevadm settle || true
+for _ in $(seq 1 15); do
+    [[ -b "$EFI_PART" && -b "$ROOT_PART" ]] && break
+    sleep 1
+done
+[[ -b "$EFI_PART" && -b "$ROOT_PART" ]] || die "The kernel did not expose the new partitions."
+
+progress 10 "Formatting the system partitions"
+mkfs.vfat -F 32 -n LUNA_EFI "$EFI_PART"
+mkfs.ext4 -F -L LUNA_ROOT "$ROOT_PART"
+mkdir -p "$ROOT"
+mount "$ROOT_PART" "$ROOT"
+mkdir -p "$ROOT/boot/efi"
+mount "$EFI_PART" "$ROOT/boot/efi"
+
+progress 16 "Downloading the Debian 13 base system"
+DEBIAN_SUITE=trixie
+DEBIAN_MIRROR=https://deb.debian.org/debian
+if ! debootstrap --arch=amd64 --variant=minbase \
+    --include=systemd-sysv,linux-image-amd64,sudo,network-manager,grub2-common,grub-efi-amd64-bin,grub-pc-bin,ca-certificates,locales,keyboard-configuration \
+    "$DEBIAN_SUITE" "$ROOT" "$DEBIAN_MIRROR"; then
+    die "Debian base installation failed. Check the network connection and retry."
+fi
+
+progress 64 "Configuring the installed system"
+ROOT_UUID=$(blkid -s UUID -o value "$ROOT_PART")
+EFI_UUID=$(blkid -s UUID -o value "$EFI_PART")
+cat > "$ROOT/etc/fstab" <<FSTAB
+UUID=$ROOT_UUID / ext4 defaults,errors=remount-ro 0 1
+UUID=$EFI_UUID /boot/efi vfat umask=0077 0 1
+FSTAB
+printf '%s\n' "$HOSTNAME" > "$ROOT/etc/hostname"
+cat > "$ROOT/etc/hosts" <<HOSTS
+127.0.0.1 localhost
+127.0.1.1 $HOSTNAME
+::1 localhost ip6-localhost ip6-loopback
+HOSTS
+cat > "$ROOT/etc/apt/sources.list" <<SOURCES
+deb https://deb.debian.org/debian trixie main contrib non-free-firmware
+deb https://deb.debian.org/debian trixie-updates main contrib non-free-firmware
+deb https://security.debian.org/debian-security trixie-security main contrib non-free-firmware
+SOURCES
+cat > "$ROOT/etc/os-release" <<'OSRELEASE'
+NAME="LunaOS Experimental Preview"
+PRETTY_NAME="LunaOS Experimental Preview (Debian 13 base)"
+ID=lunaos
+ID_LIKE=debian
+VERSION_ID="0.1.0-preview"
+VERSION_CODENAME=trixie
+HOME_URL="https://github.com/KernelGhost-gif/lunaos"
+SUPPORT_URL="https://github.com/KernelGhost-gif/lunaos/issues"
+OSRELEASE
+mkdir -p "$ROOT/usr/share/lunaos"
+cat > "$ROOT/usr/share/lunaos/INSTALLATION-STATUS.txt" <<'STATUS'
+LunaOS 0.1.0 experimental installer preview
+
+This system is a Debian 13 (Trixie) base with LunaOS project branding.
+The LunaOS repository currently provides architecture, reference security
+configuration, and early Rust services. A LunaOS kernel, verified boot chain,
+immutable root, app confinement runtime, and complete security integration are
+not yet delivered by this preview. Do not treat this image as a hardened or
+security-certified operating system.
+
+The graphical profile adds the separate LunaOS Qt desktop shell as a nested
+Wayland compositor session. The shell is experimental and some system views
+still use sample data.
+STATUS
+
+mkdir -p "$ROOT/dev" "$ROOT/proc" "$ROOT/sys" "$ROOT/dev/pts"
+mount --bind /dev "$ROOT/dev"
+mount --bind /dev/pts "$ROOT/dev/pts"
+mount -t proc proc "$ROOT/proc"
+mount -t sysfs sysfs "$ROOT/sys"
+cp -L /etc/resolv.conf "$ROOT/etc/resolv.conf"
+cp -L /etc/resolv.conf "$ROOT/etc/resolv.conf"
+
+chroot "$ROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update
+chroot "$ROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    linux-image-amd64 systemd-sysv sudo network-manager locales grub2-common grub-efi-amd64-bin grub-pc-bin ca-certificates
+
+if [[ "$FLAVOR" == "desktop" ]]; then
+    progress 72 "Installing the LunaOS desktop runtime"
+    chroot "$ROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        lightdm lightdm-gtk-greeter xserver-xorg xinit dbus-x11 \
+        libqt6core6 libqt6gui6 libqt6network6 libqt6qml6 libqt6quick6 libqt6quickcontrols2-6 libqt6svg6 \
+        libqt6waylandcompositor6 qml6-module-qtquick qml6-module-qtquick-controls \
+        qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-templates \
+        qml6-module-qtqml qml6-module-qtwayland-compositor qml6-module-qtsvg fonts-dejavu-core
+    [[ -x /usr/share/lunaos/installer/lunaos-desktop ]] || die "The desktop shell binary is missing from this installer image."
+    install -D -m 0755 /usr/share/lunaos/installer/lunaos-desktop "$ROOT/opt/lunaos/bin/lunaos-desktop"
+    install -D -m 0755 /usr/share/lunaos/installer/lunaos-session "$ROOT/opt/lunaos/bin/lunaos-session"
+    install -d "$ROOT/usr/share/xsessions" "$ROOT/etc/lightdm/lightdm.conf.d"
+    cat > "$ROOT/usr/share/xsessions/lunaos.desktop" <<'SESSION'
+[Desktop Entry]
+Name=LunaOS
+Comment=LunaOS experimental Wayland desktop session
+Exec=/opt/lunaos/bin/lunaos-session
+Type=Application
+DesktopNames=LunaOS
+SESSION
+    cat > "$ROOT/etc/lightdm/lightdm.conf.d/50-lunaos.conf" <<'LIGHTDM'
+[Seat:*]
+greeter-session=lightdm-gtk-greeter
+user-session=lunaos
+LIGHTDM
+    chroot "$ROOT" systemctl enable NetworkManager.service lightdm.service
+fi
+
+chroot "$ROOT" systemctl enable NetworkManager.service
+
+chroot "$ROOT" useradd --create-home --shell /bin/bash --groups sudo "$USERNAME"
+printf '%s:%s\n' "$USERNAME" "$PASSWORD" | chroot "$ROOT" chpasswd
+chroot "$ROOT" passwd --lock root
+chroot "$ROOT" usermod --append --groups audio,video "$USERNAME"
+
+cat > "$ROOT/etc/default/grub" <<'GRUB'
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=3
+GRUB_DISTRIBUTOR="LunaOS"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet"
+GRUB_CMDLINE_LINUX=""
+GRUB_DISABLE_OS_PROBER=true
+GRUB
+
+progress 92 "Installing the bootloader"
+if [[ -d /sys/firmware/efi ]]; then
+    chroot "$ROOT" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=LunaOS --recheck --no-nvram --removable
+else
+    chroot "$ROOT" grub-install --target=i386-pc --recheck "$DISK"
+fi
+chroot "$ROOT" update-grub
+chroot "$ROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get clean
+
+progress 100 "Installation complete"
+log "LunaOS preview is installed on $DISK. Remove the installer media and reboot."
