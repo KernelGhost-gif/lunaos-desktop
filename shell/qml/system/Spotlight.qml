@@ -149,27 +149,17 @@ Item {
         }
     }
 
-    // Soft dimmed backdrop
+    // Soft dimmed backdrop (keeps hero clock readable above Spotlight)
     Rectangle {
         anchors.fill: parent
-        color: Theme.withAlpha("#030608", 0.34)
+        color: Theme.withAlpha("#030608", 0.36)
         TapHandler { onTapped: root.closed() }
     }
 
-    // Subtle atmospheric tinted glass halo (mineral palette, never sprayed paint)
-    Rectangle {
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(parent.height * 0.14)
-        width: 680
-        height: 410
-        radius: 190
-        color: Theme.withAlpha(Theme.accent, 0.11)
-    }
-
-    // Detached Two-Part Container
+    // Detached Two-Part Container (sits cleanly below the hero clock)
     Column {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(parent.height * 0.17)
+        y: Math.round(parent.height * 0.28)
         width: Math.min(620, parent.width - 48)
         spacing: 10
         scale: root.opened ? 1.0 : 0.96
@@ -317,8 +307,8 @@ Item {
                             width: resultsCol.width
                             height: 52
                             radius: 16
-                            readonly property bool isSelected: index === root.selectedIndex || rHover.hovered
-                            color: isSelected ? Theme.withAlpha(Theme.accent, 0.22) : "transparent"
+                            readonly property bool isSelected: index === root.selectedIndex
+                            color: isSelected ? Theme.withAlpha(Theme.accent, 0.24) : "transparent"
                             border.color: isSelected ? Theme.accentBorder : "transparent"
                             border.width: isSelected ? 1 : 0
                             Behavior on color { ColorAnimation { duration: Theme.motionFast } }
@@ -356,7 +346,11 @@ Item {
                                 }
                             }
 
-                            HoverHandler { id: rHover; cursorShape: Qt.PointingHandCursor }
+                            HoverHandler {
+                                id: rHover
+                                cursorShape: Qt.PointingHandCursor
+                                onHoveredChanged: { if (hovered) root.selectedIndex = index }
+                            }
                             TapHandler { onTapped: root.activateRow(modelData) }
                         }
                     }

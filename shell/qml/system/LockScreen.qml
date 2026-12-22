@@ -84,8 +84,14 @@ Item {
 
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: 9
-                    Image { width: 20; height: 20; source: "../assets/lunaos-mark.svg"; smooth: true }
+                    spacing: 10
+                    Image {
+                        Layout.preferredWidth: 26
+                        Layout.preferredHeight: 26
+                        source: "../assets/lunaos-mark.svg"
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                    }
                     Text { text: "Create Local Account"; color: Theme.text; font.family: Theme.uiFont; font.pixelSize: 17; font.weight: Font.Bold }
                 }
 

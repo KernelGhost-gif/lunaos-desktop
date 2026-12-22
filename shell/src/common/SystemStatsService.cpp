@@ -43,13 +43,13 @@ void SystemStatsService::sample()
         }
     }
 
-    // 2. RAM from /proc/meminfo
+    // 2. RAM from /proc/meminfo (readAll avoids Qt atEnd() quirk on 0-byte /proc files)
     QFile memFile(QStringLiteral("/proc/meminfo"));
     if (memFile.open(QIODevice::ReadOnly)) {
         qulonglong totalKb = 0;
         qulonglong availKb = 0;
-        while (!memFile.atEnd()) {
-            const QByteArray line = memFile.readLine();
+        const QList<QByteArray> lines = memFile.readAll().split('\n');
+        for (const QByteArray &line : lines) {
             if (line.startsWith("MemTotal:")) {
                 totalKb = line.simplified().split(' ').value(1).toULongLong();
             } else if (line.startsWith("MemAvailable:")) {
@@ -61,9 +61,9 @@ void SystemStatsService::sample()
             const double usedGb = static_cast<double>(usedKb) / (1024.0 * 1024.0);
             const double totalGb = static_cast<double>(totalKb) / (1024.0 * 1024.0);
             m_ramRatio = std::clamp(usedGb / totalGb, 0.0, 1.0);
-            m_ramText = QStringLiteral("%1 / %2 GiB")
+            m_ramText = QStringLiteral("%1/%2G")
                 .arg(usedGb, 0, 'f', 1)
-                .arg(totalGb, 0, 'f', 1);
+                .arg(totalGb, 0, 'f', 0);
         }
     }
 
