@@ -19,11 +19,12 @@ lb config \
   --distribution trixie \
   --architectures amd64 \
   --binary-images iso-hybrid \
-  --bootloader grub-pc \
+  --bootloaders 'grub-pc grub-efi' \
   --archive-areas "main contrib non-free-firmware" \
   --apt-recommends false \
   --debian-installer false \
   --security false \
+  --linux-packages none \
   --iso-application "LunaOS Desktop Installer" \
   --iso-publisher "LunaOS Project" \
   --iso-volume "LUNAOS_GUI_01" \
@@ -68,7 +69,6 @@ qml6-module-qtquick-controls
 qml6-module-qtquick-layouts
 qml6-module-qtquick-window
 qml6-module-qtquick-templates
-qml6-module-qtsvg
 fonts-dejavu-core
 PACKAGES
 
