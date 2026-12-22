@@ -25,6 +25,7 @@ lb config \
   --debian-installer false \
   --security false \
   --linux-packages none \
+  --initsystem systemd \
   --iso-application "LunaOS Desktop Installer" \
   --iso-publisher "LunaOS Project" \
   --iso-volume "LUNAOS_GUI_01" \
