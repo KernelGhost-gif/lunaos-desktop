@@ -139,7 +139,6 @@ mount --bind /dev/pts "$ROOT/dev/pts"
 mount -t proc proc "$ROOT/proc"
 mount -t sysfs sysfs "$ROOT/sys"
 cp -L /etc/resolv.conf "$ROOT/etc/resolv.conf"
-cp -L /etc/resolv.conf "$ROOT/etc/resolv.conf"
 
 chroot "$ROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update
 chroot "$ROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
@@ -152,7 +151,7 @@ if [[ "$FLAVOR" == "desktop" ]]; then
         libqt6core6 libqt6gui6 libqt6network6 libqt6qml6 libqt6quick6 libqt6quickcontrols2-6 libqt6svg6 \
         libqt6waylandcompositor6 qml6-module-qtquick qml6-module-qtquick-controls \
         qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-templates \
-        qml6-module-qtqml qml6-module-qtwayland-compositor qml6-module-qtsvg fonts-dejavu-core
+        qml6-module-qtqml qml6-module-qtwayland-compositor fonts-dejavu-core
     [[ -x /usr/share/lunaos/installer/lunaos-desktop ]] || die "The desktop shell binary is missing from this installer image."
     install -D -m 0755 /usr/share/lunaos/installer/lunaos-desktop "$ROOT/opt/lunaos/bin/lunaos-desktop"
     install -D -m 0755 /usr/share/lunaos/installer/lunaos-session "$ROOT/opt/lunaos/bin/lunaos-session"
