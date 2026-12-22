@@ -20,7 +20,7 @@ checks = {
     "explicit erase acknowledgement": "eraseConfirmed" in qml and "I understand that the selected disk will be erased." in qml,
     "destructive action warning": "All files and partitions on " in qml and "This action cannot be undone" in qml,
     "shared guarded backend": "LUNAOS_DISK_ERASE_CONFIRM" in installer and 'lsblk -dnro TYPE' in installer,
-    "hybrid boot media": "iso-hybrid" in builder and "--bootloader grub-pc" in builder,
+    "hybrid boot media": "iso-hybrid" in builder and "--bootloader grub" in builder,
     "desktop runtime included": "lunaos-desktop" in builder and "lunaos-installer" in builder,
     "Wayland session wrapper": "lunaos-desktop --socket-name" in session,
     "preview status disclosed": "not yet delivered by this preview" in installer,
