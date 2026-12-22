@@ -19,6 +19,7 @@ lb config \
   --distribution trixie \
   --architectures amd64 \
   --binary-images iso-hybrid \
+  --bootloader grub \
   --archive-areas "main contrib non-free-firmware" \
   --apt-recommends false \
   --debian-installer false \
