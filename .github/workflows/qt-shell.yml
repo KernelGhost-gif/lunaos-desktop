@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build-and-screenshot:
-    name: Build Qt 6 / QML shell and capture screenshot
+    name: Build Qt 6 / QML shell and capture screenshots
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -38,11 +38,11 @@ jobs:
       - name: Static QML shell validation
         run: python3 shell/tests/validate_qml_shell.py
 
-      - name: Install Qt 6 Wayland and screenshot dependencies
+      - name: Install Qt 6 Wayland, OpenSSL, and screenshot dependencies
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build g++ \
+            cmake ninja-build g++ libssl-dev \
             qt6-base-dev qt6-declarative-dev qt6-wayland-dev qt6-wayland qt6-wayland-dev-tools qt6-svg-dev \
             qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
             qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml \
@@ -62,26 +62,21 @@ jobs:
           export QT_QPA_PLATFORM=xcb
           export LIBGL_ALWAYS_SOFTWARE=1
           mkdir -p "$PWD/screenshots"
-          # 1. Dark silk wallpaper + compact About LunaOS card
+          # 1. Atmospheric Misty Pine Desktop (Left Rail + Hero Clock + Real System Widgets)
           xvfb-run -a -s "-screen 0 1440x900x24" \
             ./shell/build/lunaos-desktop --socket-name "lunaos-ci-1-$$" \
-            --wallpaper 0 --hide-widgets --preview-windows \
-            --screenshot "$PWD/screenshots/lunaos-desktop-dark.png" --screenshot-delay 2600
-          # 2. Golden Gate Sunrise + desktop widgets (Calendar, Weather, Photo)
+            --preview-desktop --wallpaper 0 --palette 0 \
+            --screenshot "$PWD/screenshots/lunaos-desktop.png" --screenshot-delay 2600
+          # 2. Detached Two-Part Glassy Spotlight Search Bar
           xvfb-run -a -s "-screen 0 1440x900x24" \
             ./shell/build/lunaos-desktop --socket-name "lunaos-ci-2-$$" \
-            --wallpaper 1 \
-            --screenshot "$PWD/screenshots/lunaos-desktop-sunrise.png" --screenshot-delay 2600
-          # 3. Spotlight launcher over the dark silk wallpaper
-          xvfb-run -a -s "-screen 0 1440x900x24" \
-            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-spotlight-$$" \
-            --wallpaper 0 --hide-widgets --preview-spotlight \
+            --wallpaper 0 --palette 1 --preview-spotlight \
             --screenshot "$PWD/screenshots/lunaos-spotlight.png" --screenshot-delay 2600
-          # 4. Golden Gate Day + floating Liquid Glass Control Center
+          # 3. Secure First-Run Login / Account Setup Screen
           xvfb-run -a -s "-screen 0 1440x900x24" \
-            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-4-$$" \
-            --wallpaper 4 --preview-cc \
-            --screenshot "$PWD/screenshots/lunaos-control-center.png" --screenshot-delay 2600
+            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-3-$$" \
+            --wallpaper 0 --palette 0 --preview-login \
+            --screenshot "$PWD/screenshots/lunaos-login.png" --screenshot-delay 2600
           ls -lh "$PWD/screenshots"
 
       - name: Upload live compositor screenshots

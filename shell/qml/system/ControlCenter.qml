@@ -35,7 +35,7 @@ Item {
 
                 Repeater {
                     model: [
-                        { title: "Wi-Fi", sub: "Disconnected" },
+                        { title: "Network", sub: sysStats.netStatus },
                         { title: "Bluetooth", sub: "Off" },
                         { title: "Egress", sub: "Default Deny" }
                     ]

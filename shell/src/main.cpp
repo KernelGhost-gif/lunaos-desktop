@@ -9,12 +9,15 @@
 #include <QUrl>
 #include <QtQuick/QQuickWindow>
 
+#include "common/AccountService.h"
 #include "common/AppCompatService.h"
 #include "common/ClipboardService.h"
 #include "common/FilesService.h"
 #include "common/IconProvider.h"
 #include "common/LunaState.h"
 #include "common/PermissionBrokerModel.h"
+#include "common/SystemStatsService.h"
+#include "common/TasksService.h"
 #include "common/TerminalService.h"
 #include "common/WindowModel.h"
 
@@ -45,18 +48,29 @@ int main(int argc, char **argv)
         QStringLiteral("Delay before capturing screenshot in milliseconds."),
         QStringLiteral("ms"),
         QStringLiteral("2400"));
+    const QCommandLineOption previewDesktopOption(
+        QStringLiteral("preview-desktop"),
+        QStringLiteral("Bypass lock screen for desktop visual QA."));
     const QCommandLineOption previewWindowsOption(
         QStringLiteral("preview-windows"),
-        QStringLiteral("Open compact About LunaOS card for visual QA."));
+        QStringLiteral("Open Settings/About preview windows for visual QA."));
     const QCommandLineOption previewCcOption(
         QStringLiteral("preview-cc"),
         QStringLiteral("Open Control Center popover for visual QA."));
     const QCommandLineOption previewSpotlightOption(
         QStringLiteral("preview-spotlight"),
-        QStringLiteral("Open Spotlight launcher for visual QA."));
+        QStringLiteral("Open Spotlight search overlay for visual QA."));
+    const QCommandLineOption previewLoginOption(
+        QStringLiteral("preview-login"),
+        QStringLiteral("Show the secure login/setup screen for visual QA."));
     const QCommandLineOption previewWallpaperOption(
         QStringLiteral("wallpaper"),
-        QStringLiteral("Initial wallpaper index (0-5)."),
+        QStringLiteral("Initial wallpaper index (0-6)."),
+        QStringLiteral("index"),
+        QStringLiteral("0"));
+    const QCommandLineOption previewPaletteOption(
+        QStringLiteral("palette"),
+        QStringLiteral("Initial mineral glass palette index (0-4)."),
         QStringLiteral("index"),
         QStringLiteral("0"));
     const QCommandLineOption hideWidgetsOption(
@@ -66,18 +80,35 @@ int main(int argc, char **argv)
     parser.addOption(socketOption);
     parser.addOption(screenshotOption);
     parser.addOption(screenshotDelayOption);
+    parser.addOption(previewDesktopOption);
     parser.addOption(previewWindowsOption);
     parser.addOption(previewCcOption);
     parser.addOption(previewSpotlightOption);
+    parser.addOption(previewLoginOption);
     parser.addOption(previewWallpaperOption);
+    parser.addOption(previewPaletteOption);
     parser.addOption(hideWidgetsOption);
     parser.process(app);
 
     LunaState luna;
     luna.setWallpaperIndex(parser.value(previewWallpaperOption).toInt());
+    luna.setAccentIndex(parser.value(previewPaletteOption).toInt());
+
+    AccountService accounts;
+    const bool showLogin = parser.isSet(previewLoginOption);
+    const bool anyDesktopPreview = parser.isSet(previewDesktopOption)
+        || parser.isSet(previewWindowsOption)
+        || parser.isSet(previewCcOption)
+        || parser.isSet(previewSpotlightOption);
+    if (!showLogin && anyDesktopPreview) {
+        accounts.setPreviewBypass(true);
+    }
+
+    SystemStatsService sysStats;
+    TasksService tasksService;
+    ClipboardService clipboardService;
     PermissionBrokerModel broker;
     FilesService filesService;
-    ClipboardService clipboardService;
     TerminalService terminalService;
     AppCompatService appCompat;
     WindowModel windows;
@@ -86,9 +117,12 @@ int main(int argc, char **argv)
     engine.addImageProvider(QStringLiteral("lunaos-icons"), new IconProvider());
 
     engine.rootContext()->setContextProperty(QStringLiteral("luna"), &luna);
+    engine.rootContext()->setContextProperty(QStringLiteral("accounts"), &accounts);
+    engine.rootContext()->setContextProperty(QStringLiteral("sysStats"), &sysStats);
+    engine.rootContext()->setContextProperty(QStringLiteral("tasksService"), &tasksService);
+    engine.rootContext()->setContextProperty(QStringLiteral("clipboardService"), &clipboardService);
     engine.rootContext()->setContextProperty(QStringLiteral("broker"), &broker);
     engine.rootContext()->setContextProperty(QStringLiteral("filesService"), &filesService);
-    engine.rootContext()->setContextProperty(QStringLiteral("clipboardService"), &clipboardService);
     engine.rootContext()->setContextProperty(QStringLiteral("terminalService"), &terminalService);
     engine.rootContext()->setContextProperty(QStringLiteral("appCompat"), &appCompat);
     engine.rootContext()->setContextProperty(QStringLiteral("windows"), &windows);
@@ -98,7 +132,6 @@ int main(int argc, char **argv)
     engine.rootContext()->setContextProperty(QStringLiteral("previewOpenSpotlight"), parser.isSet(previewSpotlightOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewHideWidgets"), parser.isSet(hideWidgetsOption));
 
-    // Compatible with Qt 6.4+ (Ubuntu 24.04) and newer Qt 6 releases.
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/LunaOS/qml/Compositor.qml")));
     if (engine.rootObjects().isEmpty()) {
         return -1;

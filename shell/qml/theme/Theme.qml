@@ -1,4 +1,4 @@
-// LunaOS Theme Singleton — calm, refined macOS-inspired glass palette
+// LunaOS Theme Singleton — 5 Curated Mineral Glass Palettes (colourful, unique, clean)
 // SPDX-License-Identifier: GPL-3.0-only
 pragma Singleton
 import QtQuick
@@ -7,94 +7,91 @@ QtObject {
     id: theme
 
     property bool darkMode: true
-    property int accentIndex: 0
+    property int accentIndex: 0        // 0: Misty Pine, 1: Sea Glass, 2: Dusk Iris, 3: Amber Smoke, 4: Glacier Slate
+    property double glassOpacity: 0.68
+    property double rimGlow: 0.55
     property bool reducedTransparency: false
     property bool reducedMotion: false
 
-    // Spotlight preferences are supplied by LunaState and are user-configurable.
-    property int spotlightStyleIndex: 0
-    property int spotlightWidthIndex: 1
-    property bool spotlightSuggestions: true
+    // Curated mineral glass palettes (rich yet atmospheric, never sprayed-paint)
+    readonly property var palettes: [
+        { name: "Misty Pine",    primary: "#7FB89C", hero: "#C7E2D2", secondary: "#D8A56E", glass: "#0B1211", glow: "#2B5B4A" },
+        { name: "Sea Glass",     primary: "#63B8C4", hero: "#C6EAEE", secondary: "#8EB7D6", glass: "#0A1318", glow: "#1E5B69" },
+        { name: "Dusk Iris",     primary: "#9E8CD9", hero: "#DBD2F2", secondary: "#D4A0B6", glass: "#110E1A", glow: "#493978" },
+        { name: "Amber Smoke",   primary: "#D69E5C", hero: "#F0DEC2", secondary: "#B87559", glass: "#14100C", glow: "#634022" },
+        { name: "Glacier Slate", primary: "#7AAAD6", hero: "#D2E4F5", secondary: "#9DC4BC", glass: "#0C1118", glow: "#2B4C70" }
+    ]
 
-    // Translucent Liquid Glass surfaces (latest macOS crystal style)
-    readonly property color desktopBg: darkMode ? "#07132D" : "#DCE6F5"
-    readonly property color menuBarBg: reducedTransparency
-        ? (darkMode ? "#131926" : "#F5F7FB")
-        : (darkMode ? "#2E09132B" : "#44FFFFFF")
-    readonly property color menuBarBorder: darkMode ? "#1EFFFFFF" : "#180F172A"
+    readonly property var p: palettes[clamp(accentIndex, 0, palettes.length - 1)]
 
-    readonly property color windowBg: reducedTransparency
-        ? (darkMode ? "#181D2B" : "#F8FAFC")
-        : (darkMode ? "#CC141B2D" : "#DAFFFFFF")
-    readonly property color sidebarBg: reducedTransparency
-        ? (darkMode ? "#131826" : "#EDF2F9")
-        : (darkMode ? "#660E1528" : "#80FFFFFF")
-    readonly property color cardBg: darkMode ? "#18FFFFFF" : "#B8FFFFFF"
-    readonly property color cardBgHover: darkMode ? "#26FFFFFF" : "#DCFFFFFF"
-    readonly property color controlBg: darkMode ? "#22FFFFFF" : "#140F172A"
-    readonly property color controlBgHover: darkMode ? "#32FFFFFF" : "#220F172A"
+    function withAlpha(hexColor, alpha) {
+        const c = Qt.color(hexColor)
+        return Qt.rgba(c.r, c.g, c.b, clamp(alpha, 0.0, 1.0))
+    }
 
-    readonly property color dockBg: reducedTransparency
-        ? (darkMode ? "#1A2133" : "#EDF2F8")
-        : (darkMode ? "#4D121E3A" : "#66FFFFFF")
-    readonly property color dockBorder: darkMode ? "#52FFFFFF" : "#99FFFFFF"
-    readonly property color specularHighlight: darkMode ? "#5EFFFFFF" : "#DDF5FBFF"
-
-    readonly property color border: darkMode ? "#26FFFFFF" : "#1E0F172A"
-    readonly property color borderStrong: darkMode ? "#42FFFFFF" : "#300F172A"
-    readonly property color shadow: darkMode ? "#99000000" : "#300F172A"
-
-    // Clean, calm typography hierarchy
-    readonly property color text: darkMode ? "#F8FAFC" : "#0F172A"
-    readonly property color textMuted: darkMode ? "#B6C0D2" : "#475569"
-    readonly property color textDim: darkMode ? "#828DA3" : "#64748B"
-
-    // Six restrained semantic accents; one accent is used at a time.
-    readonly property color accent: ["#0A84FF", "#32ADE6", "#5E5CE6", "#30D158", "#FF6482", "#FFB340"][clamp(accentIndex, 0, 5)]
-    readonly property color accentSoft: ["#380A84FF", "#3432ADE6", "#385E5CE6", "#3430D158", "#34FF6482", "#34FFB340"][clamp(accentIndex, 0, 5)]
+    // Core accent colors derived cleanly from selected mineral glass palette
+    readonly property color accent: p.primary
+    readonly property color accentHero: p.hero
+    readonly property color accentSecondary: p.secondary
+    readonly property color accentGlow: p.glow
+    readonly property color accentSoft: withAlpha(p.primary, darkMode ? 0.24 : 0.16)
+    readonly property color accentBorder: withAlpha(p.hero, clamp(rimGlow * 0.65, 0.12, 0.68))
     readonly property color accentText: "#FFFFFF"
 
-    // Spotlight's Frost, Aurora and Slate surfaces stay quiet behind content.
-    readonly property int spotlightWidth: [840, 1040, 1240][clamp(spotlightWidthIndex, 0, 2)]
-    readonly property color spotlightSurface: reducedTransparency
-        ? (darkMode ? "#F0181A1F" : "#F4F7F8FA")
-        : spotlightStyleIndex === 1
-            ? (darkMode ? "#E91B1C2A" : "#EAF4F6FF")
-            : spotlightStyleIndex === 2
-                ? (darkMode ? "#E8202227" : "#EAF3F5F7")
-                : (darkMode ? "#E91D1E22" : "#EAF8FAFC")
-    readonly property color spotlightSearchSurface: reducedTransparency
-        ? (darkMode ? "#F008090B" : "#F7FAFBFD")
-        : (darkMode ? "#F008090B" : "#F1FFFFFF")
-    readonly property color spotlightBorder: darkMode ? "#55FFFFFF" : "#B8FFFFFF"
-    readonly property color spotlightKeyText: darkMode ? "#99FFFFFF" : "#80717B8A"
-    readonly property color spotlightRowHover: darkMode ? "#24FFFFFF" : "#300F172A"
-    readonly property color spotlightAccentGlow: Qt.rgba(accent.r, accent.g, accent.b, spotlightStyleIndex === 2 ? 0.055 : 0.13)
-    readonly property color spotlightAuroraGlow: spotlightStyleIndex === 1
-        ? (darkMode ? "#285E5CE6" : "#205E5CE6")
-        : "#00000000"
-    readonly property color spotlightSheen: darkMode ? "#27FFFFFF" : "#BFFFFFFF"
+    // Atmospheric translucent glass surfaces driven by live glassOpacity slider
+    readonly property real effGlass: reducedTransparency ? 0.96 : glassOpacity
+    readonly property color desktopBg: darkMode ? p.glass : "#E6ECF2"
+    readonly property color railBg: reducedTransparency
+        ? (darkMode ? p.glass : "#F2F5F8")
+        : withAlpha(darkMode ? p.glass : "#FFFFFF", clamp(effGlass * 0.92, 0.42, 0.96))
+    readonly property color menuBarBg: "transparent"
+    readonly property color menuBarBorder: withAlpha(p.hero, 0.14)
 
-    // Quiet semantic accents
-    readonly property color ok: darkMode ? "#30D158" : "#248A3D"
-    readonly property color okSoft: darkMode ? "#2430D158" : "#1F248A3D"
-    readonly property color warn: darkMode ? "#FF9F0A" : "#C96A00"
-    readonly property color warnSoft: darkMode ? "#26FF9F0A" : "#1FFF9F0A"
-    readonly property color danger: darkMode ? "#FF453A" : "#D70015"
-    readonly property color dangerSoft: darkMode ? "#24FF453A" : "#1DD70015"
-    readonly property color vmPurple: darkMode ? "#BF5AF2" : "#8944AB"
-    readonly property color vmPurpleSoft: darkMode ? "#24BF5AF2" : "#1F8944AB"
+    readonly property color windowBg: withAlpha(darkMode ? p.glass : "#F8FAFC", clamp(effGlass + 0.14, 0.52, 0.98))
+    readonly property color sidebarBg: withAlpha(darkMode ? p.glass : "#EEF2F7", clamp(effGlass - 0.16, 0.24, 0.88))
+    readonly property color cardBg: darkMode ? withAlpha("#FFFFFF", 0.07) : withAlpha("#FFFFFF", 0.68)
+    readonly property color cardBgHover: darkMode ? withAlpha("#FFFFFF", 0.13) : withAlpha("#FFFFFF", 0.88)
+    readonly property color controlBg: darkMode ? withAlpha("#FFFFFF", 0.10) : withAlpha("#0F172A", 0.08)
+    readonly property color controlBgHover: darkMode ? withAlpha("#FFFFFF", 0.18) : withAlpha("#0F172A", 0.14)
 
-    // Classic traffic-light window controls
+    // Spotlight glassy obsidian pill (matching user's Spotlight reference)
+    readonly property color spotlightBg: withAlpha(darkMode ? "#0A0C0E" : "#F5F7FA", clamp(effGlass + 0.18, 0.64, 0.95))
+    readonly property color spotlightRim: withAlpha(darkMode ? "#FFFFFF" : "#0F172A", clamp(rimGlow * 0.42, 0.14, 0.45))
+
+    readonly property color dockBg: withAlpha(darkMode ? p.glass : "#FFFFFF", clamp(effGlass * 0.72, 0.30, 0.90))
+    readonly property color dockBorder: withAlpha(p.hero, clamp(rimGlow * 0.55, 0.16, 0.55))
+    readonly property color specularHighlight: withAlpha(p.hero, clamp(rimGlow * 0.62, 0.18, 0.62))
+
+    readonly property color border: withAlpha(darkMode ? "#FFFFFF" : "#0F172A", darkMode ? 0.14 : 0.11)
+    readonly property color borderStrong: withAlpha(darkMode ? p.hero : "#0F172A", darkMode ? 0.28 : 0.20)
+    readonly property color shadow: darkMode ? "#99000000" : "#300F172A"
+
+    // Clean editorial typography hierarchy
+    readonly property color text: darkMode ? "#F3F6F4" : "#11181C"
+    readonly property color textMuted: darkMode ? withAlpha("#E4ECE7", 0.72) : "#475569"
+    readonly property color textDim: darkMode ? withAlpha("#C8D4CE", 0.48) : "#64748B"
+
+    // Harmonized semantic status colors
+    readonly property color ok: darkMode ? "#6CD4A0" : "#248A3D"
+    readonly property color okSoft: withAlpha(ok, 0.18)
+    readonly property color warn: darkMode ? "#E8B86A" : "#C96A00"
+    readonly property color warnSoft: withAlpha(warn, 0.18)
+    readonly property color danger: darkMode ? "#E8716D" : "#D70015"
+    readonly property color dangerSoft: withAlpha(danger, 0.18)
+    readonly property color vmPurple: darkMode ? "#B69EE8" : "#7D54B5"
+    readonly property color vmPurpleSoft: withAlpha(vmPurple, 0.18)
+
+    // Traffic-light window controls
     readonly property color trafficClose: "#FF5F57"
     readonly property color trafficMin: "#FEBC2E"
     readonly property color trafficZoom: "#28C840"
     readonly property color trafficInactive: darkMode ? "#4D5566" : "#CBD5E1"
 
-    // Latest macOS rounded geometry
-    readonly property int menuBarHeight: 32
-    readonly property int dockHeight: 76
-    readonly property int titleBarHeight: 46
+    // Shell metrics
+    readonly property int railWidth: 42
+    readonly property int menuBarHeight: 30
+    readonly property int dockHeight: 66
+    readonly property int titleBarHeight: 44
     readonly property int windowRadius: 22
     readonly property int panelRadius: 16
     readonly property int cardRadius: 14
@@ -107,8 +104,8 @@ QtObject {
     readonly property int sp6: 24
 
     readonly property int motionFast: reducedMotion ? 0 : 150
-    readonly property int motionNormal: reducedMotion ? 0 : 260
-    readonly property int motionSlow: reducedMotion ? 0 : 420
+    readonly property int motionNormal: reducedMotion ? 0 : 250
+    readonly property int motionSlow: reducedMotion ? 0 : 400
 
     readonly property string uiFont: "Inter"
     readonly property string monoFont: "JetBrains Mono"

@@ -35,55 +35,37 @@ WaylandCompositor {
             color: Theme.desktopBg
             flags: Qt.FramelessWindowHint | Qt.Window
 
-            Binding {
-                target: Theme
-                property: "darkMode"
-                value: luna.darkMode
-            }
-            Binding {
-                target: Theme
-                property: "accentIndex"
-                value: luna.accentIndex
-            }
-            Binding {
-                target: Theme
-                property: "reducedTransparency"
-                value: luna.reducedTransparency
-            }
-            Binding {
-                target: Theme
-                property: "reducedMotion"
-                value: luna.reducedMotion
-            }
-            Binding {
-                target: Theme
-                property: "spotlightStyleIndex"
-                value: luna.spotlightStyle
-            }
-            Binding {
-                target: Theme
-                property: "spotlightWidthIndex"
-                value: luna.spotlightWidth
-            }
-            Binding {
-                target: Theme
-                property: "spotlightSuggestions"
-                value: luna.spotlightSuggestions
-            }
+            Binding { target: Theme; property: "darkMode"; value: luna.darkMode }
+            Binding { target: Theme; property: "accentIndex"; value: luna.accentIndex }
+            Binding { target: Theme; property: "glassOpacity"; value: luna.glassOpacity }
+            Binding { target: Theme; property: "rimGlow"; value: luna.rimGlow }
+            Binding { target: Theme; property: "reducedTransparency"; value: luna.reducedTransparency }
+            Binding { target: Theme; property: "reducedMotion"; value: luna.reducedMotion }
 
             DesktopSurface {
                 id: desktop
                 anchors.fill: parent
                 externalWindowModel: windows
-                opacity: luna.desktopReady ? 1 : 0
-                enabled: luna.desktopReady
+                opacity: luna.desktopReady && !accounts.locked ? 1 : 0
+                enabled: luna.desktopReady && !accounts.locked
                 Behavior on opacity {
                     NumberAnimation { duration: Theme.motionSlow; easing.type: Easing.OutCubic }
                 }
             }
 
+            LockScreen {
+                anchors.fill: parent
+                z: 4000
+                visible: luna.desktopReady && (accounts.locked || opacity > 0.01)
+                opacity: luna.desktopReady && accounts.locked ? 1 : 0
+                Behavior on opacity {
+                    NumberAnimation { duration: Theme.motionNormal; easing.type: Easing.OutCubic }
+                }
+            }
+
             BootSplash {
                 anchors.fill: parent
+                z: 5000
                 running: !luna.desktopReady
                 message: luna.bootMessage
             }

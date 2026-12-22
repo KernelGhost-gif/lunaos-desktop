@@ -9,6 +9,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 WaylandCompositor)
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 qt_standard_project_setup()
 
 qt_add_executable(lunaos-desktop)
@@ -39,6 +40,8 @@ qt_add_qml_module(lunaos-desktop
         qml/dock/Dock.qml
         qml/windows/AppWindow.qml
         qml/system/MenuBar.qml
+        qml/system/LeftRail.qml
+        qml/system/LockScreen.qml
         qml/system/ControlCenter.qml
         qml/system/Spotlight.qml
         qml/system/PermissionDialog.qml
@@ -60,12 +63,18 @@ qt_add_qml_module(lunaos-desktop
         src/main.cpp
         src/common/LunaState.h
         src/common/LunaState.cpp
+        src/common/AccountService.h
+        src/common/AccountService.cpp
+        src/common/SystemStatsService.h
+        src/common/SystemStatsService.cpp
+        src/common/TasksService.h
+        src/common/TasksService.cpp
+        src/common/ClipboardService.h
+        src/common/ClipboardService.cpp
         src/common/PermissionBrokerModel.h
         src/common/PermissionBrokerModel.cpp
         src/common/FilesService.h
         src/common/FilesService.cpp
-        src/common/ClipboardService.h
-        src/common/ClipboardService.cpp
         src/common/TerminalService.h
         src/common/TerminalService.cpp
         src/common/AppCompatService.h
@@ -85,6 +94,7 @@ target_link_libraries(lunaos-desktop PRIVATE
     Qt6::Quick
     Qt6::QuickControls2
     Qt6::WaylandCompositor
+    OpenSSL::Crypto
 )
 
 install(TARGETS lunaos-desktop RUNTIME DESTINATION opt/lunaos/bin)

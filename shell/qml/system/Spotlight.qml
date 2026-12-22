@@ -1,4 +1,6 @@
-// LunaOS Spotlight — Tahoe-inspired browse modes with restrained glass surfaces
+// Detached Two-Part Glassy Spotlight Search Bar
+// Combines upstream opt-in clipboard/file search + spotlight-*.svg icons
+// with mineral glass palette tinting and exact two-part pill silhouette.
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import QtQuick.Layouts
@@ -6,16 +8,16 @@ import LunaOS
 
 Item {
     id: root
-
     property bool opened: false
     property string query: ""
-    property string mode: "browse"
+    property string mode: "all" // all, apps, files, actions, clipboard
     property int selectedIndex: 0
     property var fileResults: []
 
     signal closed()
     signal launchApp(string appId)
     signal openPrompt()
+    signal lockRequested()
 
     anchors.fill: parent
     visible: opened || opacity > 0.01
@@ -23,576 +25,348 @@ Item {
     opacity: opened ? 1 : 0
     z: 2500
 
-    Behavior on opacity {
-        NumberAnimation { duration: Theme.motionFast; easing.type: Easing.OutCubic }
+    Behavior on opacity { NumberAnimation { duration: Theme.motionFast; easing.type: Easing.OutCubic } }
+
+    onOpenedChanged: {
+        if (opened) {
+            query = ""
+            mode = "all"
+            selectedIndex = 0
+            fileResults = []
+            Qt.callLater(() => searchInput.forceActiveFocus())
+        }
     }
 
-    readonly property var browseModes: [
-        { id: "applications", label: "Applications", icon: "../assets/icons/spotlight-applications.svg", shortcut: "⌘ 1" },
-        { id: "files", label: "Files", icon: "../assets/icons/spotlight-files.svg", shortcut: "⌘ 2" },
-        { id: "actions", label: "Actions", icon: "../assets/icons/spotlight-actions.svg", shortcut: "⌘ 3" },
-        { id: "clipboard", label: "Clipboard", icon: "../assets/icons/spotlight-clipboard.svg", shortcut: "⌘ 4" }
+    onQueryChanged: {
+        if (mode === "files") {
+            fileResults = filesService.searchFiles(query)
+        }
+    }
+
+    readonly property var categoryRows: [
+        { id: "apps",      title: "Applications", sub: "Open apps & tools",              shortcut: "Ctrl+1", svg: "../assets/icons/spotlight-applications.svg" },
+        { id: "files",     title: "Files",        sub: "Search your home directory",     shortcut: "Ctrl+2", svg: "../assets/icons/spotlight-files.svg" },
+        { id: "actions",   title: "Actions",      sub: "Theme, wallpaper, lock & prefs", shortcut: "Ctrl+3", svg: "../assets/icons/spotlight-actions.svg" },
+        { id: "clipboard", title: "Clipboard",    sub: "Opt-in session history",         shortcut: "Ctrl+4", svg: "../assets/icons/spotlight-clipboard.svg" }
     ]
 
     readonly property var appEntries: [
-        { id: "privacy", title: "Privacy", sub: "App permissions and activity", badge: "APP", icon: "../assets/app-icons/privacy.svg", kind: "app" },
-        { id: "apps", title: "Apps & Compatibility", sub: "Installed apps and runtimes", badge: "APP", icon: "../assets/app-icons/apps.svg", kind: "app" },
-        { id: "files", title: "Files", sub: "Browse folders and documents", badge: "APP", icon: "../assets/app-icons/files.svg", kind: "app" },
-        { id: "notes", title: "Notes", sub: "Write and organize quick notes", badge: "APP", icon: "../assets/app-icons/notes.svg", kind: "app" },
-        { id: "photos", title: "Photos", sub: "Gallery and desktop wallpapers", badge: "APP", icon: "../assets/app-icons/photos.svg", kind: "app" },
-        { id: "music", title: "Music", sub: "Local audio player", badge: "APP", icon: "../assets/app-icons/music.svg", kind: "app" },
-        { id: "terminal", title: "Terminal", sub: "Interactive command shell", badge: "APP", icon: "../assets/app-icons/terminal.svg", kind: "app" },
-        { id: "settings", title: "Settings", sub: "Appearance, Spotlight and system options", badge: "APP", icon: "../assets/app-icons/settings.svg", kind: "app" },
-        { id: "about", title: "About LunaOS", sub: "Version and system details", badge: "APP", icon: "../assets/app-icons/about.svg", kind: "app" }
+        { id: "files",    title: "Files",     sub: "Browse local folders",            hint: "App", svg: "../assets/icons/spotlight-files.svg" },
+        { id: "apps",     title: "Apps",      sub: "Flatpak, Ubuntu, Debian & X11",   hint: "App", svg: "../assets/icons/spotlight-applications.svg" },
+        { id: "privacy",  title: "Privacy",   sub: "Permissions & activity",          hint: "App", svg: "../assets/icons/shield.svg" },
+        { id: "notes",    title: "Notes",     sub: "Write and organize notes",        hint: "App", svg: "../assets/icons/info.svg" },
+        { id: "photos",   title: "Photos",    sub: "Wallpapers & gallery",            hint: "App", svg: "../assets/icons/camera.svg" },
+        { id: "music",    title: "Music",     sub: "Audio player",                    hint: "App", svg: "../assets/icons/info.svg" },
+        { id: "terminal", title: "Terminal",  sub: "Interactive command shell",       hint: "App", svg: "../assets/icons/terminal.svg" },
+        { id: "settings", title: "Settings",  sub: "Glass themes, accounts & hardware", hint: "App", svg: "../assets/icons/settings.svg" },
+        { id: "about",    title: "About",     sub: "System information",              hint: "App", svg: "../assets/icons/info.svg" }
     ]
 
     readonly property var actionEntries: [
-        { id: "action-settings", title: "Open Settings", sub: "Change appearance and launcher preferences", badge: "ACTION", icon: "../assets/app-icons/settings.svg", kind: "action", action: "settings" },
-        { id: "action-appearance", title: luna.darkMode ? "Switch to Light Appearance" : "Switch to Dark Appearance", sub: "Change the desktop theme", badge: "ACTION", icon: "../assets/app-icons/about.svg", kind: "action", action: "appearance" },
-        { id: "action-wallpaper", title: "Next Wallpaper", sub: "Cycle to the next desktop wallpaper", badge: "ACTION", icon: "../assets/app-icons/photos.svg", kind: "action", action: "wallpaper" },
-        { id: "action-privacy", title: "Open Privacy Center", sub: "Review app permissions and activity", badge: "ACTION", icon: "../assets/app-icons/privacy.svg", kind: "action", action: "privacy" },
-        { id: "action-permission", title: "Request Permission", sub: "Open the permission review sheet", badge: "ACTION", icon: "../assets/app-icons/privacy.svg", kind: "action", action: "permission" }
+        { id: "__palette",   title: "Cycle Glass Palette",       sub: "Current: " + Theme.p.name,      hint: "Theme",    svg: "../assets/icons/spotlight-actions.svg" },
+        { id: "__wallpaper", title: "Next Wallpaper",            sub: "Rotate bundled wallpapers",     hint: "Theme",    svg: "../assets/icons/camera.svg" },
+        { id: "__theme",     title: "Toggle Dark / Light",       sub: "Switch glass surface polarity", hint: "Theme",    svg: "../assets/icons/spotlight-actions.svg" },
+        { id: "__rail",      title: "Switch Rail / Dock",        sub: luna.useLeftRail ? "Move to Bottom Dock" : "Move to Left Rail", hint: "Layout", svg: "../assets/icons/sliders.svg" },
+        { id: "__lock",      title: "Lock Session",              sub: "Require account password",      hint: "Security", svg: "../assets/icons/lock.svg" },
+        { id: "__prompt",    title: "Preview Permission Prompt", sub: "Inspect broker dialog",         hint: "Security", svg: "../assets/icons/shield.svg" }
     ]
 
-    readonly property string modeTitle: {
-        switch (mode) {
-        case "applications": return "Applications"
-        case "files": return "Files"
-        case "actions": return "Actions"
-        case "clipboard": return "Clipboard"
-        default: return "Browse"
+    function currentRows() {
+        const q = query.trim().toLowerCase()
+        if (mode === "all" && q.length === 0) {
+            return categoryRows
         }
-    }
-
-    readonly property var visibleResults: buildResults()
-
-    function matches(item, needle) {
-        return item.title.toLowerCase().indexOf(needle) >= 0
-            || item.sub.toLowerCase().indexOf(needle) >= 0
-    }
-
-    function buildResults() {
-        const needle = query.trim().toLowerCase()
-
-        if (mode === "applications") {
-            return appEntries.filter(item => needle.length === 0 || matches(item, needle))
-        }
-        if (mode === "actions") {
-            return actionEntries.filter(item => needle.length === 0 || matches(item, needle))
+        if (mode === "apps" || (mode === "all" && q.length > 0)) {
+            const matchedApps = appEntries.filter(a => q.length === 0 || a.title.toLowerCase().indexOf(q) >= 0 || a.sub.toLowerCase().indexOf(q) >= 0)
+            if (mode === "apps") return matchedApps
+            const matchedActions = actionEntries.filter(a => a.title.toLowerCase().indexOf(q) >= 0 || a.sub.toLowerCase().indexOf(q) >= 0)
+            return matchedApps.concat(matchedActions)
         }
         if (mode === "files") {
-            return fileResults
+            const source = q.length > 0 ? fileResults : filesService.entries
+            return source.slice(0, 6).map(e => ({
+                id: "__file:" + (e.path !== undefined ? e.path : ""),
+                title: e.name !== undefined ? e.name : (e.title !== undefined ? e.title : ""),
+                sub: e.size !== undefined ? (e.size + " · " + e.modified) : (e.sub !== undefined ? e.sub : ""),
+                hint: e.isDir ? "Folder" : "File",
+                isDir: e.isDir === true,
+                path: e.path !== undefined ? e.path : "",
+                svg: "../assets/icons/spotlight-files.svg"
+            }))
         }
-        if (mode === "clipboard" && clipboardService.enabled) {
-            return clipboardService.items.map((item, index) => ({
-                id: "clipboard-" + index,
-                title: item.title,
-                sub: item.sub,
-                badge: "CLIP",
-                icon: "../assets/icons/spotlight-clipboard.svg",
-                kind: "clipboard",
-                clipIndex: index
-            })).filter(item => needle.length === 0 || matches(item, needle))
+        if (mode === "actions") {
+            return actionEntries.filter(a => q.length === 0 || a.title.toLowerCase().indexOf(q) >= 0)
         }
-
-        if (mode === "browse") {
-            return browseModes
+        if (mode === "clipboard") {
+            if (!clipboardService.enabled) {
+                return [{ id: "__clip_enable", title: "Enable Clipboard History", sub: "Opt-in, session-only, auto-expires", hint: "Enable", svg: "../assets/icons/spotlight-clipboard.svg" }]
+            }
+            if (clipboardService.items.length === 0) {
+                return [{ id: "__noop", title: "Clipboard is empty", sub: "Copied text stays in memory only", hint: "—", svg: "../assets/icons/spotlight-clipboard.svg" }]
+            }
+            return clipboardService.items
+                .map((c, idx) => ({ id: "__clip:" + idx, title: c.title, sub: c.sub, hint: "Copy", clipIndex: idx, svg: "../assets/icons/spotlight-clipboard.svg" }))
+                .filter(c => q.length === 0 || c.title.toLowerCase().indexOf(q) >= 0)
+                .slice(0, 6)
         }
-        return []
+        return categoryRows
     }
 
     function openMode(nextMode) {
         mode = nextMode
         selectedIndex = 0
+        if (nextMode === "files") {
+            fileResults = filesService.searchFiles(query)
+        }
         Qt.callLater(() => searchInput.forceActiveFocus())
     }
 
-    function activateEntry(entry) {
-        if (!entry) return
-
-        if (mode === "browse") {
-            openMode(entry.id)
+    function activateRow(row) {
+        if (!row || row.id === "__noop") return
+        if (mode === "all" && query.trim().length === 0 && (row.id === "apps" || row.id === "files" || row.id === "actions" || row.id === "clipboard")) {
+            openMode(row.id)
             return
         }
-
-        if (entry.kind === "app") {
-            root.closed()
-            root.launchApp(entry.id)
-        } else if (entry.kind === "file") {
-            root.closed()
-            filesService.openFile(entry.path)
-        } else if (entry.kind === "clipboard") {
-            clipboardService.copyItem(entry.clipIndex)
-        } else if (entry.kind === "action") {
-            root.closed()
-            switch (entry.action) {
-            case "settings":
-                root.launchApp("settings")
-                break
-            case "appearance":
-                luna.toggleAppearance()
-                break
-            case "wallpaper":
-                luna.cycleWallpaper()
-                break
-            case "privacy":
-                root.launchApp("privacy")
-                break
-            case "permission":
-                root.openPrompt()
-                break
-            }
+        if (row.id === "__clip_enable") {
+            clipboardService.setEnabled(true)
+            return
         }
-    }
-
-    function returnToBrowse() {
-        mode = "browse"
-        selectedIndex = 0
-        Qt.callLater(() => searchInput.forceActiveFocus())
-    }
-
-    onOpenedChanged: {
-        if (opened) {
-            query = ""
-            mode = "browse"
-            fileResults = []
-            selectedIndex = 0
-            Qt.callLater(() => searchInput.forceActiveFocus())
+        root.closed()
+        if (row.id === "__palette") luna.cyclePalette()
+        else if (row.id === "__wallpaper") luna.cycleWallpaper()
+        else if (row.id === "__theme") luna.toggleAppearance()
+        else if (row.id === "__rail") luna.useLeftRail = !luna.useLeftRail
+        else if (row.id === "__lock") root.lockRequested()
+        else if (row.id === "__prompt") root.openPrompt()
+        else if (row.id.indexOf("__file:") === 0) {
+            if (row.isDir && row.path.length > 0) filesService.openPath(row.path)
+            else if (row.path.length > 0) filesService.openFile(row.path)
+            root.launchApp("files")
+        } else if (row.id.indexOf("__clip:") === 0) {
+            clipboardService.copyItem(row.clipIndex)
         } else {
-            fileSearchTimer.stop()
+            root.launchApp(row.id)
         }
     }
 
-    onQueryChanged: {
-        selectedIndex = 0
-        if (mode === "files" && query.trim().length >= 2) {
-            fileSearchTimer.restart()
-        } else {
-            fileSearchTimer.stop()
-            if (mode === "files") fileResults = []
-        }
-    }
-
-    onModeChanged: {
-        selectedIndex = 0
-        if (mode === "files" && query.trim().length >= 2) {
-            fileSearchTimer.restart()
-        } else {
-            fileSearchTimer.stop()
-            if (mode !== "files") fileResults = []
-        }
-    }
-
-    onVisibleResultsChanged: {
-        if (selectedIndex >= visibleResults.length)
-            selectedIndex = Math.max(0, visibleResults.length - 1)
-    }
-
-    Timer {
-        id: fileSearchTimer
-        interval: 180
-        repeat: false
-        onTriggered: {
-            if (root.opened && root.mode === "files" && root.query.trim().length >= 2)
-                root.fileResults = filesService.searchFiles(root.query)
-        }
-    }
-
+    // Soft dimmed backdrop
     Rectangle {
         anchors.fill: parent
-        color: "#9A000000"
+        color: Theme.withAlpha("#030608", 0.34)
         TapHandler { onTapped: root.closed() }
     }
 
-    Column {
-        id: spotlightStack
+    // Subtle atmospheric tinted glass halo (mineral palette, never sprayed paint)
+    Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.max(46, Math.round(parent.height * 0.12))
-        width: Math.min(Theme.spotlightWidth, parent.width - 40)
-        spacing: 16
+        y: Math.round(parent.height * 0.14)
+        width: 680
+        height: 410
+        radius: 190
+        color: Theme.withAlpha(Theme.accent, 0.11)
+    }
 
-        // Independent search capsule — intentionally distinct from the browse panel.
-        Rectangle {
-            id: searchCapsule
+    // Detached Two-Part Container
+    Column {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.round(parent.height * 0.17)
+        width: Math.min(620, parent.width - 48)
+        spacing: 10
+        scale: root.opened ? 1.0 : 0.96
+        Behavior on scale { NumberAnimation { duration: Theme.motionFast; easing.type: Easing.OutBack; easing.overshoot: 1.06 } }
+
+        // PART 1: Detached Glassy Full-Pill Search Bar
+        Item {
             width: parent.width
-            height: 88
-            radius: 44
-            color: Theme.spotlightSearchSurface
-            border.color: Theme.spotlightBorder
-            border.width: 1
-            clip: true
+            height: 68
+
+            WindowShadow { anchors.fill: parent; shadowRadius: 34; intensity: 0.95 }
 
             Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.leftMargin: 54
-                anchors.rightMargin: 54
-                height: 1
-                color: Theme.spotlightSheen
-                opacity: 0.8
-            }
-
-            Row {
                 anchors.fill: parent
-                anchors.leftMargin: 27
-                anchors.rightMargin: 22
-                spacing: 20
+                radius: 34
+                color: Theme.spotlightBg
+                border.color: Theme.spotlightRim
+                border.width: 1
 
-                // Native QML magnifier: no image-provider glyph or text fallback.
-                Item {
-                    width: 28
-                    height: 88
-                    Rectangle {
-                        x: 3
-                        y: 31
-                        width: 18
-                        height: 18
-                        radius: 9
-                        color: "transparent"
-                        border.color: Theme.text
-                        border.width: 2.1
+                Rectangle {
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                    anchors.margins: 2
+                    height: 30
+                    radius: 32
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Theme.withAlpha("#FFFFFF", 0.14) }
+                        GradientStop { position: 1.0; color: "#00FFFFFF" }
                     }
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 24
+                    anchors.rightMargin: 22
+                    spacing: 12
+
                     Rectangle {
-                        x: 19
-                        y: 49
-                        width: 10
-                        height: 2.2
-                        radius: 1.1
+                        visible: root.mode !== "all"
+                        height: 34
+                        width: modeChipLbl.implicitWidth + 22
+                        radius: 17
+                        color: Theme.accentSoft
+                        border.color: Theme.accentBorder
+                        border.width: 1
+                        Text {
+                            id: modeChipLbl
+                            anchors.centerIn: parent
+                            text: root.mode === "apps" ? "apps" : root.mode === "files" ? "files" : root.mode === "actions" ? "do" : "clip"
+                            color: Theme.accentHero
+                            font.family: Theme.monoFont
+                            font.pixelSize: 15
+                            font.weight: Font.DemiBold
+                        }
+                        TapHandler { onTapped: { root.mode = "all"; root.selectedIndex = 0 } }
+                    }
+
+                    TextInput {
+                        id: searchInput
+                        Layout.fillWidth: true
+                        text: root.query
+                        onTextChanged: { root.query = text; root.selectedIndex = 0 }
+                        font.family: Theme.uiFont
+                        font.pixelSize: 24
+                        font.weight: Font.Normal
                         color: Theme.text
-                        rotation: 45
-                    }
-                }
+                        selectionColor: Theme.accentSoft
+                        clip: true
 
-                TextInput {
-                    id: searchInput
-                    width: parent.width - 112
-                    height: parent.height
-                    text: root.query
-                    onTextEdited: root.query = text
-                    font.family: Theme.uiFont
-                    font.pixelSize: 22
-                    color: Theme.text
-                    selectionColor: Theme.accent
-                    selectedTextColor: Theme.accentText
-                    verticalAlignment: TextInput.AlignVCenter
-                    selectByMouse: true
-                    clip: true
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.mode === "all" ? "Search LunaOS…"
+                                 : root.mode === "apps" ? "Search Applications…"
+                                 : root.mode === "files" ? "Search Files…"
+                                 : root.mode === "actions" ? "Run an action…"
+                                 : "Search Clipboard…"
+                            color: Theme.textDim
+                            font: parent.font
+                            visible: parent.text.length === 0
+                        }
 
-                    Text {
-                        anchors.fill: parent
-                        verticalAlignment: Text.AlignVCenter
-                        text: "Spotlight Search"
-                        color: Theme.textDim
-                        font: parent.font
-                        visible: parent.text.length === 0
-                    }
-
-                    Keys.onPressed: function(event) {
-                        if (event.key === Qt.Key_Escape) {
-                            if (root.mode !== "browse") root.returnToBrowse()
+                        Keys.onEscapePressed: {
+                            if (root.mode !== "all") { root.mode = "all"; root.query = ""; root.selectedIndex = 0 }
                             else root.closed()
-                            event.accepted = true
-                        } else if (event.key === Qt.Key_Down) {
-                            root.selectedIndex = root.visibleResults.length > 0 ? Math.min(root.visibleResults.length - 1, root.selectedIndex + 1) : 0
-                            event.accepted = true
-                        } else if (event.key === Qt.Key_Up) {
-                            root.selectedIndex = Math.max(0, root.selectedIndex - 1)
-                            event.accepted = true
-                        } else if (event.key === Qt.Key_Right && root.mode === "browse") {
-                            root.openMode(root.browseModes[Math.max(0, root.selectedIndex)].id)
-                            event.accepted = true
-                        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                            if (root.visibleResults.length > 0)
-                                root.activateEntry(root.visibleResults[root.selectedIndex])
-                            event.accepted = true
+                        }
+                        Keys.onDownPressed: {
+                            const n = root.currentRows().length
+                            if (n > 0) root.selectedIndex = (root.selectedIndex + 1) % n
+                        }
+                        Keys.onUpPressed: {
+                            const n = root.currentRows().length
+                            if (n > 0) root.selectedIndex = (root.selectedIndex + n - 1) % n
+                        }
+                        Keys.onReturnPressed: {
+                            const rows = root.currentRows()
+                            if (rows.length > 0) root.activateRow(rows[Math.min(root.selectedIndex, rows.length - 1)])
                         }
                     }
-                }
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: root.query.length > 0
-                    text: "×"
-                    color: Theme.textDim
-                    font.pixelSize: 24
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    TapHandler {
-                        onTapped: {
-                            root.query = ""
-                            searchInput.forceActiveFocus()
-                        }
+                    Rectangle {
+                        width: 10; height: 10; radius: 5
+                        color: Theme.accent
+                        opacity: 0.90
                     }
                 }
             }
         }
 
-        // Four tall browse rows in their own glass card, matching the supplied reference.
-        Rectangle {
-            id: browserPanel
+        // PART 2: Detached Rounded Glass Results Card
+        Item {
             width: parent.width
-            height: root.mode === "browse"
-                ? 328
-                : (root.mode === "clipboard" && !clipboardService.enabled ? 242
-                    : Math.min(520, 104 + Math.max(1, Math.min(6, root.visibleResults.length)) * 62))
-            radius: 28
-            color: Theme.spotlightSurface
-            border.color: Theme.spotlightBorder
-            border.width: 1
-            clip: true
-            visible: true
+            height: resultsCard.implicitHeight
+
+            WindowShadow { anchors.fill: parent; shadowRadius: 28; intensity: 0.88 }
 
             Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.leftMargin: 34
-                anchors.rightMargin: 34
-                height: 1
-                color: Theme.spotlightSheen
-                opacity: 0.6
-            }
-
-            Column {
-                anchors.fill: parent
-                anchors.margins: 10
-                spacing: 0
-                visible: root.mode === "browse"
-
-                Repeater {
-                    model: root.browseModes
-                    delegate: Rectangle {
-                        width: browserPanel.width - 20
-                        height: 83
-                        radius: 17
-                        color: index === root.selectedIndex ? Theme.spotlightRowHover : "transparent"
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 28
-                            anchors.rightMargin: 30
-                            spacing: 26
-
-                            Image {
-                                Layout.preferredWidth: 40
-                                Layout.preferredHeight: 40
-                                source: modelData.icon
-                                smooth: true
-                                fillMode: Image.PreserveAspectFit
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: modelData.label
-                                color: Theme.text
-                                font.family: Theme.uiFont
-                                font.pixelSize: 20
-                                font.weight: Font.Medium
-                                verticalAlignment: Text.AlignVCenter
-                            }
-
-                            Text {
-                                Layout.preferredWidth: 62
-                                text: modelData.shortcut
-                                color: Theme.spotlightKeyText
-                                font.family: Theme.uiFont
-                                font.pixelSize: 19
-                                font.weight: Font.Medium
-                                horizontalAlignment: Text.AlignRight
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                        }
-
-                        HoverHandler {
-                            onHoveredChanged: {
-                                if (hovered) root.selectedIndex = index
-                            }
-                            cursorShape: Qt.PointingHandCursor
-                        }
-                        TapHandler { onTapped: root.openMode(modelData.id) }
-                    }
-                }
-            }
-
-            Column {
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 9
-                visible: root.mode !== "browse"
-
-                Row {
-                    width: parent.width
-                    height: 34
-                    spacing: 8
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: root.modeTitle
-                        color: Theme.text
-                        font.family: Theme.uiFont
-                        font.pixelSize: 16
-                        font.weight: Font.DemiBold
-                    }
-
-                    Text {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "⌘ " + (root.mode === "applications" ? "1" : root.mode === "files" ? "2" : root.mode === "actions" ? "3" : "4")
-                        color: Theme.spotlightKeyText
-                        font.pixelSize: 14
-                    }
-
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: root.returnToBrowse() }
-                }
+                id: resultsCard
+                width: parent.width
+                implicitHeight: resultsCol.implicitHeight + 24
+                radius: 28
+                color: Theme.spotlightBg
+                border.color: Theme.spotlightRim
+                border.width: 1
 
                 Rectangle {
-                    width: parent.width
-                    height: 1
-                    color: Theme.border
-                }
-
-                Item {
-                    width: parent.width
-                    height: parent.height - 52
-                    visible: root.mode === "clipboard" && !clipboardService.enabled
-
-                    Column {
-                        anchors.centerIn: parent
-                        width: parent.width
-                        spacing: 9
-
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: "Clipboard history is off"
-                        color: Theme.text
-                        font.pixelSize: 16
-                        font.weight: Font.DemiBold
-                    }
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: parent.width - 30
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.WordWrap
-                        text: "Enable it to browse recent text you copy. Entries stay in memory for up to 8 hours and are not written to disk."
-                        color: Theme.textMuted
-                        font.pixelSize: 11
-                    }
-                    Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: 168
-                        height: 36
-                        radius: 18
-                        color: Theme.accent
-                        Text {
-                            anchors.centerIn: parent
-                            text: "Enable Clipboard"
-                            color: "#FFFFFF"
-                            font.pixelSize: 12
-                            font.weight: Font.DemiBold
-                        }
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: clipboardService.setEnabled(true) }
-                    }
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                    anchors.margins: 2
+                    height: 26
+                    radius: 26
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Theme.withAlpha("#FFFFFF", 0.09) }
+                        GradientStop { position: 1.0; color: "#00FFFFFF" }
                     }
                 }
 
-                ListView {
-                    id: resultList
-                    width: parent.width
-                    height: Math.max(0, parent.height - 52)
-                    clip: true
+                Column {
+                    id: resultsCol
+                    width: parent.width - 20
+                    x: 10
+                    y: 12
                     spacing: 3
-                    visible: !(root.mode === "clipboard" && !clipboardService.enabled)
-                    model: root.visibleResults
 
-                    delegate: Rectangle {
-                        width: resultList.width
-                        height: 58
-                        radius: 12
-                        color: index === root.selectedIndex ? Theme.spotlightRowHover : "transparent"
+                    Repeater {
+                        model: root.currentRows()
+                        delegate: Rectangle {
+                            width: resultsCol.width
+                            height: 52
+                            radius: 16
+                            readonly property bool isSelected: index === root.selectedIndex || rHover.hovered
+                            color: isSelected ? Theme.withAlpha(Theme.accent, 0.22) : "transparent"
+                            border.color: isSelected ? Theme.accentBorder : "transparent"
+                            border.width: isSelected ? 1 : 0
+                            Behavior on color { ColorAnimation { duration: Theme.motionFast } }
 
-                        Row {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            spacing: 11
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 18
+                                anchors.rightMargin: 20
+                                spacing: 16
 
-                            AppIcon {
-                                width: 35
-                                height: 35
-                                anchors.verticalCenter: parent.verticalCenter
-                                source: modelData.icon
-                                fullArtwork: true
-                            }
-                            Column {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - 175
-                                spacing: 2
+                                Image {
+                                    width: 21; height: 21
+                                    source: modelData.svg !== undefined ? modelData.svg : "../assets/icons/spotlight-applications.svg"
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                    opacity: isSelected ? 1.0 : 0.82
+                                }
+
                                 Text {
-                                    width: parent.width
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
                                     text: modelData.title
                                     color: Theme.text
-                                    font.pixelSize: 13
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
+                                    font.family: Theme.uiFont
+                                    font.pixelSize: 17
+                                    font.weight: Font.Medium
                                 }
+
                                 Text {
-                                    width: parent.width
-                                    text: modelData.sub
-                                    color: Theme.textMuted
-                                    font.pixelSize: 10
-                                    elide: Text.ElideMiddle
+                                    text: modelData.shortcut !== undefined ? modelData.shortcut
+                                         : (modelData.hint !== undefined ? modelData.hint : "")
+                                    color: isSelected ? Theme.accentHero : Theme.textDim
+                                    font.family: Theme.monoFont
+                                    font.pixelSize: 14
                                 }
                             }
-                            Text {
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: modelData.badge
-                                color: Theme.textMuted
-                                font.pixelSize: 9
-                                font.weight: Font.DemiBold
-                            }
-                        }
 
-                        HoverHandler {
-                            onHoveredChanged: {
-                                if (hovered) root.selectedIndex = index
-                            }
-                            cursorShape: Qt.PointingHandCursor
-                        }
-                        TapHandler {
-                            onTapped: {
-                                root.selectedIndex = index
-                                root.activateEntry(modelData)
-                            }
-                        }
-                    }
-
-                    Column {
-                        anchors.centerIn: parent
-                        visible: root.visibleResults.length === 0 && !(root.mode === "clipboard" && !clipboardService.enabled)
-                        spacing: 5
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: root.mode === "files" && root.query.trim().length < 2
-                                ? "Search your files"
-                                : "No results found"
-                            color: Theme.text
-                            font.pixelSize: 14
-                            font.weight: Font.DemiBold
-                        }
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: root.mode === "files"
-                                ? "Enter at least two characters to search by filename."
-                                : "Try a different search."
-                            color: Theme.textMuted
-                            font.pixelSize: 10
+                            HoverHandler { id: rHover; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: root.activateRow(modelData) }
                         }
                     }
                 }
             }
         }
     }
+
+    Shortcut { sequence: "Ctrl+1"; enabled: root.opened; onActivated: root.openMode("apps") }
+    Shortcut { sequence: "Ctrl+2"; enabled: root.opened; onActivated: root.openMode("files") }
+    Shortcut { sequence: "Ctrl+3"; enabled: root.opened; onActivated: root.openMode("actions") }
+    Shortcut { sequence: "Ctrl+4"; enabled: root.opened; onActivated: root.openMode("clipboard") }
 }

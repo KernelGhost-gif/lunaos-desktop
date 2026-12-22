@@ -1,4 +1,4 @@
-// LunaOS Desktop Surface — Menu Bar, Window Stage, External Wayland Layer, Dock
+// LunaOS Desktop Surface — Left Rail (default) or Bottom Dock + Editorial Widgets + Spotlight
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import LunaOS
@@ -9,22 +9,22 @@ Item {
     property var activeApps: []
     property var externalWindowModel
     property int nextWindowZ: 20
-    property string activeTitle: "Files"
+    property string activeTitle: "Desktop"
     property bool spotlightOpen: false
     property bool controlCenterOpen: false
     property bool promptOpen: false
 
     function appSpec(appId) {
         const specs = {
-            "privacy": { title: "Privacy", subtitle: "", icon: "../assets/app-icons/privacy.svg", component: privacyPage, w: 780, h: 520 },
-            "files": { title: "Files", subtitle: "", icon: "../assets/app-icons/files.svg", component: filesPage, w: 780, h: 500 },
-            "apps": { title: "Apps", subtitle: "", icon: "../assets/app-icons/apps.svg", component: appsPage, w: 760, h: 520 },
-            "notes": { title: "Notes", subtitle: "", icon: "../assets/app-icons/notes.svg", component: notesPage, w: 760, h: 500 },
-            "photos": { title: "Photos", subtitle: "", icon: "../assets/app-icons/photos.svg", component: photosPage, w: 760, h: 480 },
-            "music": { title: "Music", subtitle: "", icon: "../assets/app-icons/music.svg", component: musicPage, w: 680, h: 460 },
-            "terminal": { title: "Terminal", subtitle: "", icon: "../assets/app-icons/terminal.svg", component: terminalPage, w: 720, h: 460 },
-            "settings": { title: "Settings", subtitle: "", icon: "../assets/app-icons/settings.svg", component: settingsPage, w: 760, h: 510 },
-            "about": { title: "About LunaOS", subtitle: "", icon: "../assets/app-icons/about.svg", component: aboutPage, w: 248, h: 336 }
+            "privacy":  { title: "Privacy",      subtitle: "", icon: "../assets/app-icons/privacy.svg",  component: privacyPage,  w: 780, h: 520 },
+            "files":    { title: "Files",        subtitle: "", icon: "../assets/app-icons/files.svg",    component: filesPage,    w: 780, h: 500 },
+            "apps":     { title: "Apps",         subtitle: "", icon: "../assets/app-icons/apps.svg",     component: appsPage,     w: 760, h: 520 },
+            "notes":    { title: "Notes",        subtitle: "", icon: "../assets/app-icons/notes.svg",    component: notesPage,    w: 760, h: 500 },
+            "photos":   { title: "Photos",       subtitle: "", icon: "../assets/app-icons/photos.svg",   component: photosPage,   w: 760, h: 480 },
+            "music":    { title: "Music",        subtitle: "", icon: "../assets/app-icons/music.svg",    component: musicPage,    w: 680, h: 460 },
+            "terminal": { title: "Terminal",     subtitle: "", icon: "../assets/app-icons/terminal.svg", component: terminalPage, w: 720, h: 460 },
+            "settings": { title: "Settings",     subtitle: "", icon: "../assets/app-icons/settings.svg", component: settingsPage, w: 800, h: 560 },
+            "about":    { title: "About LunaOS", subtitle: "", icon: "../assets/app-icons/about.svg",    component: aboutPage,    w: 260, h: 350 }
         }
         return specs[appId]
     }
@@ -43,12 +43,12 @@ Item {
         const spec = appSpec(appId)
         if (!spec) return
 
-        const maxW = Math.max(400, windowLayer.width - 28)
-        const maxH = Math.max(300, windowLayer.height - 28)
+        const maxW = Math.max(360, windowLayer.width - 28)
+        const maxH = Math.max(280, windowLayer.height - 28)
         const w = Math.min(spec.w, maxW)
         const h = Math.min(spec.h, maxH)
-        const offset = (openWindows.length % 5) * 28
-        const x = Math.max(14, Math.min(windowLayer.width - w - 14, (windowLayer.width - w) / 2 - 40 + offset))
+        const offset = (openWindows.length % 5) * 26
+        const x = Math.max(14, Math.min(windowLayer.width - w - 14, (windowLayer.width - w) / 2 - 20 + offset))
         const y = Math.max(18, Math.min(windowLayer.height - h - 18, 36 + offset))
 
         const win = appWindowComponent.createObject(windowLayer, {
@@ -86,61 +86,57 @@ Item {
     }
 
     function removeAppWindow(win) {
-        const remaining = openWindows.filter(w => w !== win)
-        openWindows = remaining
+        openWindows = openWindows.filter(w => w !== win)
         win.destroy()
         refreshActiveApps()
-        if (openWindows.length > 0) {
-            activateAppWindow(openWindows[openWindows.length - 1])
-        } else {
-            activeTitle = "Files"
-        }
+        if (openWindows.length > 0) activateAppWindow(openWindows[openWindows.length - 1])
+        else activeTitle = "Desktop"
     }
 
     function refreshActiveApps() {
         activeApps = openWindows.map(w => w.appId)
     }
 
-    // Dynamic wallpaper
+    // Dynamic atmospheric wallpaper
     Wallpaper {
         anchors.fill: parent
         wallpaperIndex: luna.wallpaperIndex
     }
 
-    // Desktop widgets (Calendar, Weather, Photo) matching reference screenshot
-    DesktopWidgets {
-        anchors.left: parent.left
-        anchors.leftMargin: 24
-        anchors.top: parent.top
-        anchors.topMargin: 44
-        visible: !previewHideWidgets && root.openWindows.length === 0
-        opacity: visible ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.motionFast } }
-    }
-
-    // Click empty desktop to dismiss popovers
     TapHandler {
         onTapped: {
             root.controlCenterOpen = false
         }
     }
 
+    // Editorial ambient desktop widgets (offset neatly from LeftRail when active)
+    DesktopWidgets {
+        anchors.fill: parent
+        anchors.leftMargin: luna.useLeftRail ? Theme.railWidth : 0
+        anchors.topMargin: luna.useLeftRail ? 0 : Theme.menuBarHeight
+        anchors.bottomMargin: luna.useLeftRail ? 0 : Theme.dockHeight + 16
+        visible: !previewHideWidgets && root.openWindows.length === 0
+        opacity: visible ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.motionFast } }
+        onLaunchApp: function(appId) { root.launchApp(appId) }
+        onOpenSpotlight: { root.spotlightOpen = true; root.controlCenterOpen = false }
+        onLockRequested: accounts.lockSession()
+    }
+
     // Internal shell windows stage
     Item {
         id: windowLayer
         anchors.fill: parent
-        anchors.topMargin: Theme.menuBarHeight
-        anchors.bottomMargin: Theme.dockHeight + 24
+        anchors.leftMargin: luna.useLeftRail ? Theme.railWidth : 0
+        anchors.topMargin: luna.useLeftRail ? 0 : Theme.menuBarHeight
+        anchors.bottomMargin: luna.useLeftRail ? 0 : Theme.dockHeight + 18
     }
 
     // External sandboxed Wayland client layer
     Item {
         id: externalWaylandLayer
-        anchors.fill: parent
-        anchors.topMargin: Theme.menuBarHeight
-        anchors.bottomMargin: Theme.dockHeight + 24
+        anchors.fill: windowLayer
         z: 1200
-
         Repeater {
             model: root.externalWindowModel
             delegate: WindowChrome {
@@ -159,32 +155,54 @@ Item {
         }
     }
 
-    // macOS-style Top Menu Bar
+    // Signature Slim Vertical Left Rail (default layout)
+    LeftRail {
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        z: 2000
+        visible: luna.useLeftRail
+        activeTitle: root.activeTitle
+        controlCenterOpen: root.controlCenterOpen
+        onSpotlightClicked: { root.spotlightOpen = !root.spotlightOpen; root.controlCenterOpen = false }
+        onControlCenterClicked: { root.controlCenterOpen = !root.controlCenterOpen; root.spotlightOpen = false }
+        onLauncherApp: function(appId) { root.launchApp(appId) }
+        onLockClicked: accounts.lockSession()
+    }
+
+    // Optional Classic Top MenuBar + Bottom Dock (toggleable in Settings!)
     MenuBar {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
         z: 2000
+        visible: !luna.useLeftRail
         activeTitle: root.activeTitle
         controlCenterOpen: root.controlCenterOpen
-        onSpotlightClicked: {
-            root.spotlightOpen = !root.spotlightOpen
-            root.controlCenterOpen = false
-        }
-        onControlCenterClicked: {
-            root.controlCenterOpen = !root.controlCenterOpen
-            root.spotlightOpen = false
-        }
+        onSpotlightClicked: { root.spotlightOpen = !root.spotlightOpen; root.controlCenterOpen = false }
+        onControlCenterClicked: { root.controlCenterOpen = !root.controlCenterOpen; root.spotlightOpen = false }
         onAboutClicked: root.launchApp("about")
         onMenuLaunch: function(appId) { root.launchApp(appId) }
     }
 
-    // Control Center popover
+    Dock {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 10
+        z: 1900
+        visible: !luna.useLeftRail
+        activeApps: root.activeApps
+        onLaunchApp: function(appId) { root.launchApp(appId) }
+        onSpotlightRequested: root.spotlightOpen = true
+        onPromptRequested: root.promptOpen = true
+    }
+
+    // Floating Liquid Glass Control Center
     ControlCenter {
         anchors.right: parent.right
-        anchors.rightMargin: 12
+        anchors.rightMargin: 18
         anchors.top: parent.top
-        anchors.topMargin: Theme.menuBarHeight + 8
+        anchors.topMargin: luna.useLeftRail ? 18 : Theme.menuBarHeight + 10
         z: 2100
         opened: root.controlCenterOpen
         onOpenSettings: {
@@ -193,25 +211,13 @@ Item {
         }
     }
 
-    // Floating Glass Dock
-    Dock {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 12
-        z: 1900
-        activeApps: root.activeApps
-        onLaunchApp: function(appId) { root.launchApp(appId) }
-        onSpotlightRequested: root.spotlightOpen = true
-        onPromptRequested: root.promptOpen = true
-    }
-
-    // Spotlight launcher
+    // Detached Two-Part Glassy Spotlight Search Bar
     Spotlight {
-        id: spotlight
         opened: root.spotlightOpen
         onClosed: root.spotlightOpen = false
         onLaunchApp: function(appId) { root.launchApp(appId) }
         onOpenPrompt: root.promptOpen = true
+        onLockRequested: accounts.lockSession()
     }
 
     // Brokered permission sheet
@@ -221,60 +227,20 @@ Item {
     }
 
     // Keyboard shortcuts
-    Shortcut {
-        sequence: "Meta+Space"
-        context: Qt.ApplicationShortcut
-        onActivated: root.spotlightOpen = !root.spotlightOpen
-    }
-    Shortcut {
-        sequence: "Ctrl+Space"
-        context: Qt.ApplicationShortcut
-        onActivated: root.spotlightOpen = !root.spotlightOpen
-    }
-    Shortcut {
-        sequence: "Ctrl+K"
-        context: Qt.ApplicationShortcut
-        onActivated: root.spotlightOpen = !root.spotlightOpen
-    }
-    // macOS Tahoe-style browse mode hotkeys. Ctrl variants are retained for Linux keyboards.
-    Shortcut { sequence: "Meta+1"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("applications") }
-    Shortcut { sequence: "Meta+2"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("files") }
-    Shortcut { sequence: "Meta+3"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("actions") }
-    Shortcut { sequence: "Meta+4"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("clipboard") }
-    Shortcut { sequence: "Ctrl+1"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("applications") }
-    Shortcut { sequence: "Ctrl+2"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("files") }
-    Shortcut { sequence: "Ctrl+3"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("actions") }
-    Shortcut { sequence: "Ctrl+4"; context: Qt.ApplicationShortcut; enabled: root.spotlightOpen; onActivated: spotlight.openMode("clipboard") }
-    Shortcut {
-        sequence: "Escape"
-        context: Qt.ApplicationShortcut
-        onActivated: {
-            root.spotlightOpen = false
-            root.controlCenterOpen = false
-            root.promptOpen = false
-        }
-    }
+    Shortcut { sequence: "Ctrl+Space"; onActivated: { root.spotlightOpen = !root.spotlightOpen; root.controlCenterOpen = false } }
+    Shortcut { sequence: "Ctrl+K"; onActivated: { root.spotlightOpen = !root.spotlightOpen; root.controlCenterOpen = false } }
+    Shortcut { sequence: "Ctrl+Alt+L"; onActivated: accounts.lockSession() }
+    Shortcut { sequence: "Escape"; onActivated: { root.spotlightOpen = false; root.controlCenterOpen = false; root.promptOpen = false } }
 
     Timer {
-        interval: 1500
+        interval: 1200
         running: previewOpenWindows || previewOpenCc || previewOpenSpotlight
         repeat: false
         onTriggered: {
-            if (previewOpenCc) {
-                root.controlCenterOpen = true
-            }
-            if (previewOpenSpotlight) {
-                root.spotlightOpen = true
-            }
+            if (previewOpenSpotlight) root.spotlightOpen = true
+            if (previewOpenCc) root.controlCenterOpen = true
             if (previewOpenWindows) {
-                root.launchApp("about")
-                if (root.openWindows.length >= 1) {
-                    const about = root.openWindows[0]
-                    about.x = windowLayer.width - about.width - 20
-                    about.y = 14
-                    root.activateAppWindow(about)
-                    root.activeTitle = "Files"
-                }
+                root.launchApp("settings")
             }
         }
     }
