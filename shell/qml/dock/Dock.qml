@@ -11,7 +11,7 @@ Item {
     property var activeApps: []
     signal launchApp(string appId)
     signal spotlightRequested()
-    signal promptRequested()
+    signal lockRequested()
 
     readonly property real baseIconSize: 57.6
     readonly property real maximumIconSize: 115.2
@@ -30,7 +30,7 @@ Item {
         { id: "about", title: "About", icon: "../assets/app-icons/about.svg" },
         { id: "__divider__", kind: "divider" },
         { id: "__spotlight__", title: "Search", kind: "utility", icon: "../assets/app-icons/search.svg" },
-        { id: "__prompt__", title: "Lock", kind: "utility", icon: "../assets/app-icons/lock.svg" }
+        { id: "__lock__", title: "Lock", kind: "utility", icon: "../assets/app-icons/lock.svg" }
     ]
 
     // The app source uses piecewise interpolation: 1x at the edge, 2x
@@ -242,8 +242,8 @@ Item {
                         if (slot.isUtility) {
                             if (modelData.id === "__spotlight__")
                                 root.spotlightRequested()
-                            else if (modelData.id === "__prompt__")
-                                root.promptRequested()
+                            else if (modelData.id === "__lock__")
+                                root.lockRequested()
                             return
                         }
 

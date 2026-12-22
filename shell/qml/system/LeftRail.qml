@@ -90,6 +90,7 @@ Rectangle {
             Repeater {
                 model: [
                     { id: "__spot", icon: "search", tip: "Search" },
+                    { id: "apps", icon: "spotlight-applications", tip: "App Store" },
                     { id: "files", icon: "folder", tip: "Files" },
                     { id: "privacy", icon: "shield", tip: "Privacy" },
                     { id: "terminal", icon: "terminal", tip: "Terminal" },

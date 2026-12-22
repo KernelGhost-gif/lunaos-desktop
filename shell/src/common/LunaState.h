@@ -72,9 +72,9 @@ public:
     bool focusMode() const { return m_focusMode; }
     int volume() const { return m_volume; }
     int brightness() const { return m_brightness; }
-    QString activeSlot() const { return QStringLiteral("slot-b"); }
-    QString kernelPosture() const { return QStringLiteral("SELinux enforcing · Landlock ABI 5 · strict-desktop-v1"); }
-    QString lsmStack() const { return QStringLiteral("landlock,lockdown,yama,integrity,selinux"); }
+    QString activeSlot() const { return m_activeSlot; }
+    QString kernelPosture() const { return m_kernelPosture; }
+    QString lsmStack() const { return m_lsmStack; }
 
     void setDarkMode(bool value);
     void setAccentIndex(int index);
@@ -143,7 +143,10 @@ private:
     bool m_reducedTransparency = false;
     bool m_reducedMotion = false;
     bool m_focusMode = false;
-    int m_volume = 70;
-    int m_brightness = 85;
+    int m_volume = -1;
+    int m_brightness = -1;
+    QString m_activeSlot;
+    QString m_kernelPosture;
+    QString m_lsmStack;
     QTimer m_clockTimer;
 };

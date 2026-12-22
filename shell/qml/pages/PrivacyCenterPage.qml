@@ -113,17 +113,17 @@ Item {
                     }
 
                     Rectangle {
-                        visible: root.activeSection === "permissions"
+                        visible: root.activeSection === "permissions" && broker.hasPendingRequest
                         Layout.alignment: Qt.AlignVCenter
-                        width: 112
+                        width: 126
                         height: 32
                         radius: 16
                         color: reqHover.hovered ? Qt.lighter(Theme.accent, 1.12) : Theme.accent
                         Behavior on color { ColorAnimation { duration: Theme.motionFast } }
                         Text {
                             anchors.centerIn: parent
-                            text: "New Request"
-                            color: "#FFFFFF"
+                            text: "Review Request"
+                            color: "#0B1211"
                             font.family: Theme.uiFont
                             font.pixelSize: 12
                             font.weight: Font.DemiBold
@@ -136,9 +136,16 @@ Item {
                 // Pixel-aligned permissions list (uses anchors + fixed right column so rows NEVER shift)
                 GlassPanel {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: grantCol.implicitHeight
+                    Layout.preferredHeight: Math.max(64, grantCol.implicitHeight)
                     visible: root.activeSection === "permissions"
                     panelRadius: 16
+
+                    Text {
+                        visible: broker.rowCount() === 0
+                        anchors.centerIn: parent
+                        text: "No active app permissions."
+                        color: Theme.textDim; font.pixelSize: 12
+                    }
 
                     Column {
                         id: grantCol
@@ -274,9 +281,16 @@ Item {
                 // Network rules
                 GlassPanel {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: netCol.implicitHeight
+                    Layout.preferredHeight: Math.max(64, netCol.implicitHeight)
                     visible: root.activeSection === "network"
                     panelRadius: 16
+
+                    Text {
+                        visible: broker.egressRules.length === 0
+                        anchors.centerIn: parent
+                        text: "No egress rules configured (default deny)."
+                        color: Theme.textDim; font.pixelSize: 12
+                    }
 
                     Column {
                         id: netCol
@@ -310,9 +324,16 @@ Item {
                 // Activity log
                 GlassPanel {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: actCol.implicitHeight
+                    Layout.preferredHeight: Math.max(64, actCol.implicitHeight)
                     visible: root.activeSection === "activity"
                     panelRadius: 16
+
+                    Text {
+                        visible: broker.auditEvents.length === 0
+                        anchors.centerIn: parent
+                        text: "No recorded permission activity yet."
+                        color: Theme.textDim; font.pixelSize: 12
+                    }
 
                     Column {
                         id: actCol

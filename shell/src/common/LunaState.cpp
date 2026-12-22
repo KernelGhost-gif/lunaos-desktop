@@ -17,6 +17,54 @@ LunaState::LunaState(QObject *parent)
 {
     loadConfig();
     updateClock();
+
+    // Read real kernel LSM / SELinux / slot state (never hardcoded strings).
+    QFile lsmFile(QStringLiteral("/sys/kernel/security/lsm"));
+    if (lsmFile.open(QIODevice::ReadOnly)) {
+        const QString lsm = QString::fromUtf8(lsmFile.readAll()).trimmed();
+        m_lsmStack = lsm.isEmpty() ? QStringLiteral("Not reported") : lsm;
+    } else {
+        m_lsmStack = QStringLiteral("Not reported");
+    }
+
+    QFile seFile(QStringLiteral("/sys/fs/selinux/enforce"));
+    if (seFile.open(QIODevice::ReadOnly)) {
+        const QByteArray v = seFile.readAll().trimmed();
+        m_kernelPosture = (v == "1") ? QStringLiteral("SELinux enforcing") : QStringLiteral("SELinux permissive");
+    } else {
+        m_kernelPosture = QStringLiteral("SELinux not active");
+    }
+
+    m_activeSlot = QStringLiteral("Single root");
+    QFile cmdFile(QStringLiteral("/proc/cmdline"));
+    if (cmdFile.open(QIODevice::ReadOnly)) {
+        const QList<QByteArray> tokens = cmdFile.readAll().simplified().split(' ');
+        for (const QByteArray &tok : tokens) {
+            if (tok.startsWith("lunaos.slot=") || tok.startsWith("androidboot.slot_suffix=")) {
+                m_activeSlot = QString::fromUtf8(tok.mid(tok.indexOf('=') + 1));
+                break;
+            }
+        }
+    }
+
+    // Read real backlight percentage if a backlight device exists.
+    QDir blDir(QStringLiteral("/sys/class/backlight"));
+    if (blDir.exists()) {
+        for (const QString &dev : blDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::System)) {
+            QFile curF(blDir.filePath(dev + QStringLiteral("/brightness")));
+            QFile maxF(blDir.filePath(dev + QStringLiteral("/max_brightness")));
+            if (curF.open(QIODevice::ReadOnly) && maxF.open(QIODevice::ReadOnly)) {
+                bool ok1 = false, ok2 = false;
+                const int cur = curF.readAll().trimmed().toInt(&ok1);
+                const int mx = maxF.readAll().trimmed().toInt(&ok2);
+                if (ok1 && ok2 && mx > 0) {
+                    m_brightness = std::clamp((cur * 100) / mx, 0, 100);
+                    break;
+                }
+            }
+        }
+    }
+
     m_clockTimer.setInterval(15000);
     connect(&m_clockTimer, &QTimer::timeout, this, &LunaState::updateClock);
     m_clockTimer.start();

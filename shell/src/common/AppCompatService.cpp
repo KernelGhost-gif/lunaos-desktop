@@ -24,31 +24,43 @@ AppCompatService::AppCompatService(QObject *parent)
     };
 
     m_runtimes = {
-        QVariantMap{ { "name", "Native LunaOS" }, { "desc", "Signed desktop apps with built-in isolation" },
-                     { "bin", "luna-pkg" }, { "kind", "native" }, { "available", true } },
+        probe(QStringLiteral("Native LunaOS (luna-pkg)"), QStringLiteral("Signed desktop package helper"), QStringLiteral("luna-pkg"), QStringLiteral("native")),
         probe(QStringLiteral("Flatpak"), QStringLiteral("Flathub desktop apps via XDG portals"), QStringLiteral("flatpak"), QStringLiteral("flatpak")),
-        probe(QStringLiteral("Ubuntu (.deb / apt)"), QStringLiteral("Isolated Ubuntu container runtime"), QStringLiteral("distrobox"), QStringLiteral("ubuntu")),
-        probe(QStringLiteral("Debian (.deb / apt)"), QStringLiteral("Isolated Debian container runtime"), QStringLiteral("podman"), QStringLiteral("debian")),
-        probe(QStringLiteral("AppImage"), QStringLiteral("Portable Linux bundles in a sandbox"), QStringLiteral("bwrap"), QStringLiteral("appimage")),
+        probe(QStringLiteral("Ubuntu / Debian (apt)"), QStringLiteral("Host or container apt package manager"), QStringLiteral("apt-cache"), QStringLiteral("apt")),
+        probe(QStringLiteral("Distrobox"), QStringLiteral("Isolated Ubuntu / Debian containers"), QStringLiteral("distrobox"), QStringLiteral("ubuntu")),
+        probe(QStringLiteral("Podman"), QStringLiteral("Rootless container runtime"), QStringLiteral("podman"), QStringLiteral("debian")),
+        probe(QStringLiteral("AppImage (Bubblewrap)"), QStringLiteral("Portable bundles in a user-namespace sandbox"), QStringLiteral("bwrap"), QStringLiteral("appimage")),
         probe(QStringLiteral("Legacy X11"), QStringLiteral("Per-app isolated Xwayland bridge"), QStringLiteral("Xwayland"), QStringLiteral("x11")),
     };
 
-    auto scanClass = [](const QString &title, const QString &cls, const QString &fallback) {
+    auto scanClass = [](const QString &title, const QString &cls) {
         const QDir dir(QStringLiteral("/sys/class/") + cls);
         const QStringList items = dir.exists() ? dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::System) : QStringList{};
         return QVariantMap{
             { "category", title },
-            { "devices", items.isEmpty() ? fallback : items.join(QStringLiteral(", ")) },
+            { "devices", items.isEmpty() ? QStringLiteral("None detected") : items.join(QStringLiteral(", ")) },
             { "detected", !items.isEmpty() },
         };
     };
 
     m_drivers = {
-        scanClass(QStringLiteral("Graphics (DRM/KMS)"), QStringLiteral("drm"), QStringLiteral("Intel, AMD, Nouveau, VirtIO, SimpleDRM")),
-        scanClass(QStringLiteral("Network & Wi-Fi"), QStringLiteral("net"), QStringLiteral("Intel, Realtek, Qualcomm, MediaTek")),
-        scanClass(QStringLiteral("Audio (ALSA/SOF)"), QStringLiteral("sound"), QStringLiteral("HDA Intel, Realtek, HDMI, USB Audio")),
-        scanClass(QStringLiteral("Power & Battery"), QStringLiteral("power_supply"), QStringLiteral("ACPI AC / Battery")),
+        scanClass(QStringLiteral("Graphics (DRM/KMS)"), QStringLiteral("drm")),
+        scanClass(QStringLiteral("Network & Wi-Fi"), QStringLiteral("net")),
+        scanClass(QStringLiteral("Bluetooth"), QStringLiteral("bluetooth")),
+        scanClass(QStringLiteral("Audio (ALSA/SOF)"), QStringLiteral("sound")),
+        scanClass(QStringLiteral("Power & Battery"), QStringLiteral("power_supply")),
+        scanClass(QStringLiteral("Backlight"), QStringLiteral("backlight")),
     };
+}
+
+QString AppCompatService::osName() const
+{
+    return QSysInfo::prettyProductName();
+}
+
+QString AppCompatService::cpuArch() const
+{
+    return QSysInfo::currentCpuArchitecture();
 }
 
 QString AppCompatService::installHint(const QString &ecosystem) const

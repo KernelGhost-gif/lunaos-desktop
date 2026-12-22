@@ -17,6 +17,7 @@ class SystemStatsService final : public QObject {
     Q_PROPERTY(double tempRatio READ tempRatio NOTIFY updated)
     Q_PROPERTY(QString uptimeText READ uptimeText NOTIFY updated)
     Q_PROPERTY(QString netStatus READ netStatus NOTIFY updated)
+    Q_PROPERTY(QString bluetoothStatus READ bluetoothStatus NOTIFY updated)
     Q_PROPERTY(QString batteryText READ batteryText NOTIFY updated)
     Q_PROPERTY(int batteryPercent READ batteryPercent NOTIFY updated)
     Q_PROPERTY(bool hasBattery READ hasBattery NOTIFY updated)
@@ -33,6 +34,7 @@ public:
     double tempRatio() const { return m_tempRatio; }
     QString uptimeText() const { return m_uptimeText; }
     QString netStatus() const { return m_netStatus; }
+    QString bluetoothStatus() const { return m_bluetoothStatus; }
     QString batteryText() const { return m_batteryText; }
     int batteryPercent() const { return m_batteryPercent; }
     bool hasBattery() const { return m_hasBattery; }
@@ -54,6 +56,7 @@ private:
     double m_tempRatio = 0.0;
     QString m_uptimeText = QStringLiteral("—");
     QString m_netStatus = QStringLiteral("Offline");
+    QString m_bluetoothStatus = QStringLiteral("None detected");
     QString m_batteryText = QStringLiteral("AC");
     int m_batteryPercent = -1;
     bool m_hasBattery = false;

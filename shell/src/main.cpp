@@ -11,6 +11,7 @@
 
 #include "common/AccountService.h"
 #include "common/AppCompatService.h"
+#include "common/AppStoreService.h"
 #include "common/ClipboardService.h"
 #include "common/FilesService.h"
 #include "common/IconProvider.h"
@@ -60,6 +61,9 @@ int main(int argc, char **argv)
     const QCommandLineOption previewSpotlightOption(
         QStringLiteral("preview-spotlight"),
         QStringLiteral("Open Spotlight search overlay for visual QA."));
+    const QCommandLineOption previewAppsOption(
+        QStringLiteral("preview-apps"),
+        QStringLiteral("Open App Store window for visual QA."));
     const QCommandLineOption previewLoginOption(
         QStringLiteral("preview-login"),
         QStringLiteral("Show the secure login/setup screen for visual QA."));
@@ -84,6 +88,7 @@ int main(int argc, char **argv)
     parser.addOption(previewWindowsOption);
     parser.addOption(previewCcOption);
     parser.addOption(previewSpotlightOption);
+    parser.addOption(previewAppsOption);
     parser.addOption(previewLoginOption);
     parser.addOption(previewWallpaperOption);
     parser.addOption(previewPaletteOption);
@@ -99,7 +104,8 @@ int main(int argc, char **argv)
     const bool anyDesktopPreview = parser.isSet(previewDesktopOption)
         || parser.isSet(previewWindowsOption)
         || parser.isSet(previewCcOption)
-        || parser.isSet(previewSpotlightOption);
+        || parser.isSet(previewSpotlightOption)
+        || parser.isSet(previewAppsOption);
     if (!showLogin && anyDesktopPreview) {
         accounts.setPreviewBypass(true);
     }
@@ -111,6 +117,7 @@ int main(int argc, char **argv)
     FilesService filesService;
     TerminalService terminalService;
     AppCompatService appCompat;
+    AppStoreService appStore;
     WindowModel windows;
 
     QQmlApplicationEngine engine;
@@ -125,11 +132,13 @@ int main(int argc, char **argv)
     engine.rootContext()->setContextProperty(QStringLiteral("filesService"), &filesService);
     engine.rootContext()->setContextProperty(QStringLiteral("terminalService"), &terminalService);
     engine.rootContext()->setContextProperty(QStringLiteral("appCompat"), &appCompat);
+    engine.rootContext()->setContextProperty(QStringLiteral("appStore"), &appStore);
     engine.rootContext()->setContextProperty(QStringLiteral("windows"), &windows);
     engine.rootContext()->setContextProperty(QStringLiteral("waylandSocketName"), parser.value(socketOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewOpenWindows"), parser.isSet(previewWindowsOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewOpenCc"), parser.isSet(previewCcOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewOpenSpotlight"), parser.isSet(previewSpotlightOption));
+    engine.rootContext()->setContextProperty(QStringLiteral("previewOpenApps"), parser.isSet(previewAppsOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewHideWidgets"), parser.isSet(hideWidgetsOption));
 
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/LunaOS/qml/Compositor.qml")));

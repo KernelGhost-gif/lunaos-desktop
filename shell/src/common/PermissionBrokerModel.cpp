@@ -146,16 +146,32 @@ void PermissionBrokerModel::recordPromptDecision(const QString &appId,
     }
 
     const QString id = QStringLiteral("g-%1").arg(QDateTime::currentMSecsSinceEpoch());
+    const QString kind = m_pendingRequest.value(QStringLiteral("resourceKind"), QStringLiteral("other")).toString();
+    const QString appName = m_pendingRequest.value(QStringLiteral("appName"), appId).toString();
+    const QString publisher = m_pendingRequest.value(QStringLiteral("publisher"), QStringLiteral("Unverified")).toString();
+    const bool verified = m_pendingRequest.value(QStringLiteral("verified"), false).toBool();
+    const QString digest = m_pendingRequest.value(QStringLiteral("digest")).toString();
+    const bool captures = (kind == QStringLiteral("microphone") || kind == QStringLiteral("camera") || kind == QStringLiteral("screen"));
+
     beginInsertRows(QModelIndex(), 0, 0);
     m_grants.prepend({
-        id, appId, appId, QStringLiteral("Unverified"), false,
-        QStringLiteral(""), QStringLiteral("standard"), resource,
-        QStringLiteral("camera"), scope, QStringLiteral("Active"), true, 0
+        id, appName, appId, publisher, verified,
+        digest, QStringLiteral("standard"), resource,
+        kind, scope, QStringLiteral("Active"), captures, 0
     });
     endInsertRows();
     appendAudit(QStringLiteral("portal_grant_issued"), QStringLiteral("ok"),
                 appId + QStringLiteral(" · ") + resource + QStringLiteral(" · scope=") + scope);
+    clearPendingRequest();
     emit summaryChanged();
+}
+
+void PermissionBrokerModel::clearPendingRequest()
+{
+    if (!m_pendingRequest.isEmpty()) {
+        m_pendingRequest.clear();
+        emit pendingChanged();
+    }
 }
 
 void PermissionBrokerModel::appendAudit(const QString &event, const QString &tone, const QString &detail)

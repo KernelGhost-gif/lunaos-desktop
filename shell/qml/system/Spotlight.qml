@@ -16,7 +16,6 @@ Item {
 
     signal closed()
     signal launchApp(string appId)
-    signal openPrompt()
     signal lockRequested()
 
     anchors.fill: parent
@@ -67,8 +66,7 @@ Item {
         { id: "__wallpaper", title: "Next Wallpaper",            sub: "Rotate bundled wallpapers",     hint: "Theme",    svg: "../assets/icons/camera.svg" },
         { id: "__theme",     title: "Toggle Dark / Light",       sub: "Switch glass surface polarity", hint: "Theme",    svg: "../assets/icons/spotlight-actions.svg" },
         { id: "__rail",      title: "Switch Rail / Dock",        sub: luna.useLeftRail ? "Move to Bottom Dock" : "Move to Left Rail", hint: "Layout", svg: "../assets/icons/sliders.svg" },
-        { id: "__lock",      title: "Lock Session",              sub: "Require account password",      hint: "Security", svg: "../assets/icons/lock.svg" },
-        { id: "__prompt",    title: "Preview Permission Prompt", sub: "Inspect broker dialog",         hint: "Security", svg: "../assets/icons/shield.svg" }
+        { id: "__lock",      title: "Lock Session",              sub: "Require account password",      hint: "Security", svg: "../assets/icons/lock.svg" }
     ]
 
     function currentRows() {
@@ -77,10 +75,27 @@ Item {
             return categoryRows
         }
         if (mode === "apps" || (mode === "all" && q.length > 0)) {
-            const matchedApps = appEntries.filter(a => q.length === 0 || a.title.toLowerCase().indexOf(q) >= 0 || a.sub.toLowerCase().indexOf(q) >= 0)
-            if (mode === "apps") return matchedApps
+            const matchedBuiltin = appEntries.filter(a => q.length === 0 || a.title.toLowerCase().indexOf(q) >= 0 || a.sub.toLowerCase().indexOf(q) >= 0)
+            const matchedDesktop = appStore.installedApps
+                .filter(a => {
+                    if (q.length === 0) return mode === "apps"
+                    return a.name.toLowerCase().indexOf(q) >= 0
+                        || a.comment.toLowerCase().indexOf(q) >= 0
+                        || a.categories.toLowerCase().indexOf(q) >= 0
+                })
+                .slice(0, mode === "apps" ? 8 : 5)
+                .map(a => ({
+                    id: "__desktop:" + a.desktopPath,
+                    title: a.name,
+                    sub: a.comment.length > 0 ? a.comment : a.source,
+                    hint: a.source,
+                    desktopPath: a.desktopPath,
+                    svg: a.iconPath && a.iconPath.length > 0 ? a.iconPath : "../assets/icons/spotlight-applications.svg"
+                }))
+            const combinedApps = matchedBuiltin.concat(matchedDesktop).slice(0, 10)
+            if (mode === "apps") return combinedApps
             const matchedActions = actionEntries.filter(a => a.title.toLowerCase().indexOf(q) >= 0 || a.sub.toLowerCase().indexOf(q) >= 0)
-            return matchedApps.concat(matchedActions)
+            return combinedApps.concat(matchedActions).slice(0, 10)
         }
         if (mode === "files") {
             const source = q.length > 0 ? fileResults : filesService.entries
@@ -137,8 +152,9 @@ Item {
         else if (row.id === "__theme") luna.toggleAppearance()
         else if (row.id === "__rail") luna.useLeftRail = !luna.useLeftRail
         else if (row.id === "__lock") root.lockRequested()
-        else if (row.id === "__prompt") root.openPrompt()
-        else if (row.id.indexOf("__file:") === 0) {
+        else if (row.id.indexOf("__desktop:") === 0) {
+            appStore.launchDesktopApp(row.desktopPath)
+        } else if (row.id.indexOf("__file:") === 0) {
             if (row.isDir && row.path.length > 0) filesService.openPath(row.path)
             else if (row.path.length > 0) filesService.openFile(row.path)
             root.launchApp("files")

@@ -5,7 +5,7 @@ import LunaOS
 
 Item {
     id: root
-    property string activeTitle: "Files"
+    property string activeTitle: "Desktop"
     property bool controlCenterOpen: false
 
     signal spotlightClicked()
@@ -112,14 +112,20 @@ Item {
             Rectangle { visible: broker.screenActive; width: 6; height: 6; radius: 3; color: "#38BDF8"; TapHandler { onTapped: broker.stopCaptureKind("screen") } }
         }
 
-        // Minimal battery capsule icon
+        // Real battery indicator (shown only when a battery exists under /sys/class/power_supply)
         Rectangle {
+            visible: sysStats.hasBattery
             anchors.verticalCenter: parent.verticalCenter
             width: 22; height: 11; radius: 3
             color: "transparent"
             border.color: "#DDFFFFFF"
             border.width: 1
-            Rectangle { anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.margins: 2; width: 15; radius: 1; color: "#FFFFFF" }
+            Rectangle {
+                anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.margins: 2
+                width: Math.max(0, Math.round(18 * (Math.max(0, sysStats.batteryPercent) / 100.0)))
+                radius: 1
+                color: sysStats.batteryPercent >= 0 && sysStats.batteryPercent <= 15 ? "#FF453A" : "#FFFFFF"
+            }
         }
 
         Image {
@@ -127,6 +133,7 @@ Item {
             width: 14; height: 14
             source: "image://lunaos-icons/wifi"
             smooth: true
+            opacity: sysStats.netStatus === "Offline" ? 0.38 : 0.95
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: root.controlCenterClicked() }
         }

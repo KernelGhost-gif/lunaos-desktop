@@ -81,17 +81,17 @@ ColumnLayout {
         columnSpacing: 10
         rowSpacing: 4
 
+        Text { Layout.alignment: Qt.AlignRight; text: "System"; color: Theme.text; font.pixelSize: 11; font.weight: Font.DemiBold }
+        Text { text: appCompat.osName; color: Theme.textMuted; font.pixelSize: 11 }
+
         Text { Layout.alignment: Qt.AlignRight; text: "Kernel"; color: Theme.text; font.pixelSize: 11; font.weight: Font.DemiBold }
-        Text { text: "Linux LTS"; color: Theme.textMuted; font.pixelSize: 11 }
+        Text { text: appCompat.kernelVersion; color: Theme.textMuted; font.pixelSize: 11 }
+
+        Text { Layout.alignment: Qt.AlignRight; text: "Arch"; color: Theme.text; font.pixelSize: 11; font.weight: Font.DemiBold }
+        Text { text: appCompat.cpuArch; color: Theme.textMuted; font.pixelSize: 11 }
 
         Text { Layout.alignment: Qt.AlignRight; text: "Display"; color: Theme.text; font.pixelSize: 11; font.weight: Font.DemiBold }
-        Text { text: "Wayland"; color: Theme.textMuted; font.pixelSize: 11 }
-
-        Text { Layout.alignment: Qt.AlignRight; text: "Shell"; color: Theme.text; font.pixelSize: 11; font.weight: Font.DemiBold }
-        Text { text: "Qt 6 / QML"; color: Theme.textMuted; font.pixelSize: 11 }
-
-        Text { Layout.alignment: Qt.AlignRight; text: "License"; color: Theme.text; font.pixelSize: 11; font.weight: Font.DemiBold }
-        Text { text: "GPL-3.0"; color: Theme.textMuted; font.pixelSize: 11 }
+        Text { text: "Wayland · Qt 6"; color: Theme.textMuted; font.pixelSize: 11 }
     }
 
     Item { Layout.fillHeight: true }

@@ -95,6 +95,14 @@ RowLayout {
             Layout.fillHeight: true
             panelRadius: 16
 
+            Text {
+                visible: filesService.entries.length === 0
+                anchors.centerIn: parent
+                text: "Empty folder"
+                color: Theme.textDim
+                font.pixelSize: 13
+            }
+
             ListView {
                 anchors.fill: parent
                 anchors.margins: 8
@@ -122,6 +130,7 @@ RowLayout {
                     TapHandler {
                         onDoubleTapped: {
                             if (modelData.isDir && modelData.path.length > 0) filesService.openPath(modelData.path)
+                            else if (modelData.path.length > 0) filesService.openFile(modelData.path)
                         }
                     }
                 }

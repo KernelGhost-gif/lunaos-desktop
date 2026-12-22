@@ -126,6 +126,11 @@ void SystemStatsService::sample()
     }
     m_netStatus = activeNet;
 
+    // 6b. Bluetooth adapter detection from /sys/class/bluetooth
+    QDir btDir(QStringLiteral("/sys/class/bluetooth"));
+    const QStringList btDevs = btDir.exists() ? btDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::System) : QStringList{};
+    m_bluetoothStatus = btDevs.isEmpty() ? QStringLiteral("None detected") : QStringLiteral("Ready");
+
     // 7. Battery from /sys/class/power_supply/BAT*
     m_hasBattery = false;
     m_batteryPercent = -1;

@@ -82,15 +82,16 @@ RowLayout {
 
             RowLayout {
                 Layout.fillWidth: true
-                TextInput {
-                    Layout.fillWidth: true
-                    text: notesModel.count > 0 ? notesModel.get(root.currentIndex).title : ""
-                    font.family: Theme.uiFont
-                    font.pixelSize: 20
-                    font.weight: Font.Bold
-                    color: Theme.text
-                    onTextEdited: if (notesModel.count > 0) notesModel.setProperty(root.currentIndex, "title", text)
-                }
+                    TextInput {
+                        Layout.fillWidth: true
+                        text: notesModel.count > 0 ? notesModel.get(root.currentIndex).title : ""
+                        font.family: Theme.uiFont
+                        font.pixelSize: 20
+                        font.weight: Font.Bold
+                        color: Theme.text
+                        onTextEdited: if (notesModel.count > 0) notesModel.setProperty(root.currentIndex, "title", text)
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: "Note title"; color: Theme.textDim; font: parent.font; visible: parent.text.length === 0 }
+                    }
                 Rectangle {
                     visible: notesModel.count > 1
                     width: 64; height: 26; radius: 13; color: Theme.controlBg
@@ -110,6 +111,8 @@ RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 wrapMode: TextEdit.Wrap
+                placeholderText: "Start typing…"
+                placeholderTextColor: Theme.textDim
                 text: notesModel.count > 0 ? notesModel.get(root.currentIndex).body : ""
                 color: Theme.text
                 font.family: Theme.uiFont

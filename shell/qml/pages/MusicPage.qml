@@ -9,7 +9,7 @@ ColumnLayout {
     property var desktop
     property int currentTrack: 0
     property bool playing: false
-    property real progress: 0.34
+    property real progress: 0.0
     anchors.fill: parent
     anchors.margins: 22
     spacing: 16
@@ -21,6 +21,11 @@ ColumnLayout {
         running: root.playing
         repeat: true
         onTriggered: {
+            if (root.tracks.length === 0) {
+                root.playing = false
+                root.progress = 0.0
+                return
+            }
             root.progress += 0.004
             if (root.progress >= 1.0) {
                 root.progress = 0
@@ -58,18 +63,30 @@ ColumnLayout {
                     spacing: 12
                     Rectangle {
                         width: 34; height: 34; radius: 17; color: Theme.controlBg
+                        opacity: root.tracks.length > 0 ? 1.0 : 0.4
                         Text { anchors.centerIn: parent; text: "«"; color: Theme.text; font.pixelSize: 15 }
-                        TapHandler { onTapped: { root.currentTrack = (root.currentTrack + root.tracks.length - 1) % root.tracks.length; root.progress = 0 } }
+                        TapHandler {
+                            enabled: root.tracks.length > 0
+                            onTapped: { root.currentTrack = (root.currentTrack + root.tracks.length - 1) % root.tracks.length; root.progress = 0 }
+                        }
                     }
                     Rectangle {
                         width: 44; height: 36; radius: 18; color: Theme.accent
+                        opacity: root.tracks.length > 0 ? 1.0 : 0.45
                         Text { anchors.centerIn: parent; text: root.playing ? "❚❚" : "▶"; color: "#FFFFFF"; font.pixelSize: 14 }
-                        TapHandler { onTapped: root.playing = !root.playing }
+                        TapHandler {
+                            enabled: root.tracks.length > 0
+                            onTapped: root.playing = !root.playing
+                        }
                     }
                     Rectangle {
                         width: 34; height: 34; radius: 17; color: Theme.controlBg
+                        opacity: root.tracks.length > 0 ? 1.0 : 0.4
                         Text { anchors.centerIn: parent; text: "»"; color: Theme.text; font.pixelSize: 15 }
-                        TapHandler { onTapped: { root.currentTrack = (root.currentTrack + 1) % root.tracks.length; root.progress = 0 } }
+                        TapHandler {
+                            enabled: root.tracks.length > 0
+                            onTapped: { root.currentTrack = (root.currentTrack + 1) % root.tracks.length; root.progress = 0 }
+                        }
                     }
                 }
             }
@@ -80,6 +97,14 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         panelRadius: 16
+
+        Text {
+            visible: root.tracks.length === 0
+            anchors.centerIn: parent
+            text: "No audio files loaded."
+            color: Theme.textDim
+            font.pixelSize: 13
+        }
 
         Column {
             anchors.fill: parent

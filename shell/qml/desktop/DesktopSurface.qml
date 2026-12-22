@@ -18,7 +18,7 @@ Item {
         const specs = {
             "privacy":  { title: "Privacy",      subtitle: "", icon: "../assets/app-icons/privacy.svg",  component: privacyPage,  w: 780, h: 520 },
             "files":    { title: "Files",        subtitle: "", icon: "../assets/app-icons/files.svg",    component: filesPage,    w: 780, h: 500 },
-            "apps":     { title: "Apps",         subtitle: "", icon: "../assets/app-icons/apps.svg",     component: appsPage,     w: 760, h: 520 },
+            "apps":     { title: "App Store",    subtitle: "", icon: "../assets/app-icons/apps.svg",     component: appsPage,     w: 840, h: 560 },
             "notes":    { title: "Notes",        subtitle: "", icon: "../assets/app-icons/notes.svg",    component: notesPage,    w: 760, h: 500 },
             "photos":   { title: "Photos",       subtitle: "", icon: "../assets/app-icons/photos.svg",   component: photosPage,   w: 760, h: 480 },
             "music":    { title: "Music",        subtitle: "", icon: "../assets/app-icons/music.svg",    component: musicPage,    w: 680, h: 460 },
@@ -194,7 +194,7 @@ Item {
         activeApps: root.activeApps
         onLaunchApp: function(appId) { root.launchApp(appId) }
         onSpotlightRequested: root.spotlightOpen = true
-        onPromptRequested: root.promptOpen = true
+        onLockRequested: accounts.lockSession()
     }
 
     // Floating Liquid Glass Control Center
@@ -216,7 +216,6 @@ Item {
         opened: root.spotlightOpen
         onClosed: root.spotlightOpen = false
         onLaunchApp: function(appId) { root.launchApp(appId) }
-        onOpenPrompt: root.promptOpen = true
         onLockRequested: accounts.lockSession()
     }
 
@@ -234,11 +233,12 @@ Item {
 
     Timer {
         interval: 1200
-        running: previewOpenWindows || previewOpenCc || previewOpenSpotlight
+        running: previewOpenWindows || previewOpenCc || previewOpenSpotlight || previewOpenApps
         repeat: false
         onTriggered: {
             if (previewOpenSpotlight) root.spotlightOpen = true
             if (previewOpenCc) root.controlCenterOpen = true
+            if (previewOpenApps) root.launchApp("apps")
             if (previewOpenWindows) {
                 root.launchApp("settings")
             }

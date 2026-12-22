@@ -166,6 +166,14 @@ Item {
             }
             Rectangle { Layout.fillWidth: true; height: 1; color: Theme.withAlpha(Theme.accentHero, 0.22) }
 
+            Text {
+                visible: filesService.entries.length === 0
+                text: "Empty folder"
+                color: Theme.textDim
+                font.family: Theme.uiFont
+                font.pixelSize: 12
+            }
+
             Repeater {
                 model: Math.min(4, filesService.entries.length)
                 delegate: RowLayout {

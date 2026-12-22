@@ -36,8 +36,8 @@ Item {
                 Repeater {
                     model: [
                         { title: "Network", sub: sysStats.netStatus },
-                        { title: "Bluetooth", sub: "Off" },
-                        { title: "Egress", sub: "Default Deny" }
+                        { title: "Bluetooth", sub: sysStats.bluetoothStatus },
+                        { title: "Privacy", sub: broker.activeCaptureCount > 0 ? (broker.activeCaptureCount + " active") : "Idle" }
                     ]
                     delegate: Rectangle {
                         width: 168
@@ -58,7 +58,7 @@ Item {
                                 color: "#FFFFFF"
                                 Text {
                                     anchors.centerIn: parent
-                                    text: modelData.title === "Wi-Fi" ? "◉" : modelData.title === "Bluetooth" ? "✦" : "◈"
+                                    text: modelData.title === "Network" ? "◉" : modelData.title === "Bluetooth" ? "✦" : "◈"
                                     color: "#2563EB"
                                     font.pixelSize: 16
                                     font.weight: Font.Bold
@@ -173,13 +173,13 @@ Item {
                 anchors.bottomMargin: 10
                 spacing: 6
 
-                Text { text: "Display"; color: "#FFFFFF"; font.family: Theme.uiFont; font.pixelSize: 12; font.weight: Font.DemiBold }
+                Text { text: luna.brightness >= 0 ? ("Display · " + luna.brightness + "%") : "Display · Unavailable"; color: "#FFFFFF"; font.family: Theme.uiFont; font.pixelSize: 12; font.weight: Font.DemiBold }
                 RowLayout {
                     Layout.fillWidth: true; spacing: 10
                     Text { text: "☼"; color: "#FFFFFF"; font.pixelSize: 14 }
                     Rectangle {
                         Layout.fillWidth: true; height: 5; radius: 3; color: "#48FFFFFF"
-                        Rectangle { height: parent.height; width: parent.width * (luna.brightness / 100.0); radius: 3; color: "#FFFFFF" }
+                        Rectangle { height: parent.height; width: luna.brightness >= 0 ? parent.width * (luna.brightness / 100.0) : 0; radius: 3; color: "#FFFFFF" }
                     }
                     Text { text: "☀"; color: "#FFFFFF"; font.pixelSize: 14 }
                 }
@@ -203,13 +203,13 @@ Item {
                 anchors.bottomMargin: 10
                 spacing: 6
 
-                Text { text: "Sound"; color: "#FFFFFF"; font.family: Theme.uiFont; font.pixelSize: 12; font.weight: Font.DemiBold }
+                Text { text: luna.volume >= 0 ? ("Sound · " + luna.volume + "%") : "Sound · No mixer"; color: "#FFFFFF"; font.family: Theme.uiFont; font.pixelSize: 12; font.weight: Font.DemiBold }
                 RowLayout {
                     Layout.fillWidth: true; spacing: 10
                     Text { text: "♪"; color: "#FFFFFF"; font.pixelSize: 14 }
                     Rectangle {
                         Layout.fillWidth: true; height: 5; radius: 3; color: "#48FFFFFF"
-                        Rectangle { height: parent.height; width: parent.width * (luna.volume / 100.0); radius: 3; color: "#FFFFFF" }
+                        Rectangle { height: parent.height; width: luna.volume >= 0 ? parent.width * (luna.volume / 100.0) : 0; radius: 3; color: "#FFFFFF" }
                     }
                     Rectangle {
                         width: 24; height: 24; radius: 12; color: "#FFFFFF"

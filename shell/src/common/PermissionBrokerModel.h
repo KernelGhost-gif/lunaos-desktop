@@ -1,13 +1,11 @@
-// LunaOS Permission Broker UI Model (mirrors luna-portald / luna-egressd state)
+// LunaOS Permission Broker UI Model (starts empty — zero fabricated entries)
 // SPDX-License-Identifier: GPL-3.0-only
-//
-// NOTE: Holds display-only sample entries until wired to the authenticated
-// Unix-domain socket broker. UI actions never forge kernel authorization tokens.
 #pragma once
 
 #include <QAbstractListModel>
 #include <QString>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QVector>
 
 struct GrantRecord {
@@ -36,6 +34,8 @@ class PermissionBrokerModel final : public QAbstractListModel {
     Q_PROPERTY(QVariantList auditEvents READ auditEvents NOTIFY auditChanged)
     Q_PROPERTY(QVariantList egressRules READ egressRules CONSTANT)
     Q_PROPERTY(QVariantList sandboxes READ sandboxes CONSTANT)
+    Q_PROPERTY(QVariantMap pendingRequest READ pendingRequest NOTIFY pendingChanged)
+    Q_PROPERTY(bool hasPendingRequest READ hasPendingRequest NOTIFY pendingChanged)
 
 public:
     enum Roles {
@@ -68,6 +68,8 @@ public:
     QVariantList auditEvents() const { return m_auditEvents; }
     QVariantList egressRules() const { return m_egressRules; }
     QVariantList sandboxes() const { return m_sandboxes; }
+    QVariantMap pendingRequest() const { return m_pendingRequest; }
+    bool hasPendingRequest() const { return !m_pendingRequest.isEmpty(); }
 
     Q_INVOKABLE void revokeGrant(const QString &grantId);
     Q_INVOKABLE void stopCaptureKind(const QString &kind);
@@ -75,10 +77,12 @@ public:
                                           const QString &resource,
                                           const QString &scope,
                                           bool allowed);
+    Q_INVOKABLE void clearPendingRequest();
 
 signals:
     void summaryChanged();
     void auditChanged();
+    void pendingChanged();
 
 private:
     void appendAudit(const QString &event, const QString &tone, const QString &detail);
@@ -88,4 +92,5 @@ private:
     QVariantList m_auditEvents;
     QVariantList m_egressRules;
     QVariantList m_sandboxes;
+    QVariantMap m_pendingRequest;
 };

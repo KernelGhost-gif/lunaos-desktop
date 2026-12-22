@@ -341,7 +341,7 @@ RowLayout {
                                 Text { text: modelData.category; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
                                 Text { width: parent.width; elide: Text.ElideRight; text: modelData.devices; color: Theme.textMuted; font.pixelSize: 11 }
                             }
-                            StatusPill { id: dPill; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: modelData.detected ? "Active" : "Supported"; tone: modelData.detected ? "ok" : "accent" }
+                            StatusPill { id: dPill; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: modelData.detected ? "Detected" : "None"; tone: modelData.detected ? "ok" : "neutral" }
                         }
                     }
                 }

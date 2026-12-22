@@ -226,19 +226,5 @@ void FilesService::reload()
         }
     }
 
-    if (m_entries.isEmpty() && m_filter.isEmpty()) {
-        m_entries.push_back(QVariantMap{
-            { "name", "Welcome Guide.md" }, { "path", "" }, { "isDir", false },
-            { "size", "4 KB" }, { "modified", "Today" },
-        });
-        m_entries.push_back(QVariantMap{
-            { "name", "Projects" }, { "path", "" }, { "isDir", true },
-            { "size", "Folder" }, { "modified", "Today" },
-        });
-        m_entries.push_back(QVariantMap{
-            { "name", "Wallpapers" }, { "path", "" }, { "isDir", true },
-            { "size", "Folder" }, { "modified", "Today" },
-        });
-    }
     emit directoryChanged();
 }

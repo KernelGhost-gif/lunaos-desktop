@@ -8,7 +8,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 WaylandCompositor)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 WaylandCompositor)
 find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 qt_standard_project_setup()
 
@@ -79,6 +79,8 @@ qt_add_qml_module(lunaos-desktop
         src/common/TerminalService.cpp
         src/common/AppCompatService.h
         src/common/AppCompatService.cpp
+        src/common/AppStoreService.h
+        src/common/AppStoreService.cpp
         src/common/WindowModel.h
         src/common/WindowModel.cpp
         src/common/IconProvider.h
@@ -90,6 +92,7 @@ target_compile_options(lunaos-desktop PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(lunaos-desktop PRIVATE
     Qt6::Core
     Qt6::Gui
+    Qt6::Network
     Qt6::Qml
     Qt6::Quick
     Qt6::QuickControls2
