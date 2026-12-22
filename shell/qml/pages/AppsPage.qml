@@ -350,9 +350,9 @@ RowLayout {
 
                                         RowLayout {
                                             Layout.fillWidth: true
-                                            spacing: 5
+                                            spacing: 6
                                             Text {
-                                                Layout.fillWidth: true
+                                                Layout.maximumWidth: 150
                                                 elide: Text.ElideRight
                                                 text: modelData.name
                                                 color: Theme.text
@@ -365,6 +365,7 @@ RowLayout {
                                                 width: 7; height: 7; radius: 4
                                                 color: Theme.ok
                                             }
+                                            Item { Layout.fillWidth: true }
                                         }
 
                                         Text {
