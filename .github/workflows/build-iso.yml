@@ -194,7 +194,7 @@ jobs:
             exec /opt/lunaos/bin/lunaos-live-launch
           fi
           EOF
-          sudo chown luna:luna "$CHROOT/home/luna/.bash_profile"
+          sudo chroot "$CHROOT" chown luna:luna /home/luna/.bash_profile
 
           # Copy kernel and initrd into ISO root before unmounting
           VMLINUZ=$(ls "$CHROOT"/boot/vmlinuz-* | sort -V | tail -n 1)
