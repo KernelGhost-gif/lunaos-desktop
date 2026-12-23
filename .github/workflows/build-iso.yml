@@ -66,7 +66,6 @@ jobs:
 
           echo "::group::debootstrap noble"
           sudo debootstrap --arch=amd64 --variant=minbase \
-            --include=systemd-sysv,dbus,ca-certificates,curl,sudo,locales,network-manager,bubblewrap,udev,kmod,iproute2 \
             noble "$CHROOT" http://archive.ubuntu.com/ubuntu/
           echo "::endgroup::"
 
@@ -97,10 +96,14 @@ jobs:
           trap cleanup_mounts EXIT
 
           echo "::group::Install kernel, casper, Qt 6 runtime, Xorg fallback & fonts in chroot"
+          printf '#!/bin/sh\nexit 101\n' | sudo tee "$CHROOT/usr/sbin/policy-rc.d" >/dev/null
+          sudo chmod +x "$CHROOT/usr/sbin/policy-rc.d"
           sudo chroot "$CHROOT" /bin/bash -e <<'CHROOT_EOF'
           export DEBIAN_FRONTEND=noninteractive
           apt-get update
           apt-get install -y --no-install-recommends \
+            systemd-sysv dbus udev kmod iproute2 ca-certificates curl sudo locales \
+            network-manager bubblewrap \
             linux-image-generic \
             casper \
             initramfs-tools \
@@ -130,6 +133,7 @@ jobs:
           update-initramfs -c -k all || update-initramfs -u -k all
 
           # Clean apt caches to keep ISO lean
+          rm -f /usr/sbin/policy-rc.d
           apt-get clean
           rm -rf /var/lib/apt/lists/*
           CHROOT_EOF
