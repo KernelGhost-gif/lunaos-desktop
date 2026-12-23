@@ -63,6 +63,7 @@ jobs:
           ISOROOT="$WORKDIR/iso"
           rm -rf "$WORKDIR"
           mkdir -p "$CHROOT" "$ISOROOT/casper" "$ISOROOT/boot/grub"
+          sudo chown root:root "$CHROOT"
 
           echo "::group::debootstrap noble"
           sudo debootstrap --arch=amd64 --variant=minbase \
@@ -123,7 +124,17 @@ jobs:
 
           # Create unprivileged luna user (no preset weak login password; shell handles first-run setup)
           if ! id -u luna >/dev/null 2>&1; then
-            useradd -m -s /bin/bash -G video,render,input,audio,netdev,plugdev luna
+            LUNA_GROUPS=""
+            for g in video render input audio netdev plugdev; do
+              if getent group "$g" >/dev/null 2>&1; then
+                LUNA_GROUPS="${LUNA_GROUPS:+$LUNA_GROUPS,}$g"
+              fi
+            done
+            if [ -n "$LUNA_GROUPS" ]; then
+              useradd -m -s /bin/bash -G "$LUNA_GROUPS" luna
+            else
+              useradd -m -s /bin/bash luna
+            fi
             passwd -d luna || true
           fi
 
