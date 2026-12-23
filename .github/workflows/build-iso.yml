@@ -1,0 +1,231 @@
+name: Build LunaOS Desktop Bootable ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      iso_name:
+        description: "Output ISO filename (without .iso)"
+        required: false
+        default: "lunaos-desktop-live-amd64"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lunaos-build-iso-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-iso:
+    name: Build hybrid BIOS/UEFI bootable ISO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      # Preserve SHA-256 Git object format per ADR-007 (actions/checkout uses SHA-1).
+      - name: Fetch source using SHA-256 Git object format
+        env:
+          REF: ${{ github.ref }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          git init --object-format=sha256 --initial-branch=ci
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags origin "$REF"
+          git checkout --detach "$EVENT_SHA"
+
+      - name: Validate QML shell and security baseline
+        run: |
+          python3 shell/tests/validate_qml_shell.py
+          python3 scripts/check_security_baseline.py
+
+      - name: Install host build and ISO tooling
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ libssl-dev \
+            qt6-base-dev qt6-declarative-dev qt6-wayland-dev qt6-wayland qt6-wayland-dev-tools qt6-svg-dev \
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+            qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml \
+            qml6-module-qtqml-workerscript qml6-module-qtwayland-compositor \
+            libqt6svg6 libegl-dev libgl-dev \
+            debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools
+
+      - name: Build lunaos-desktop binary
+        run: |
+          cmake -S shell -B shell/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build shell/build --parallel
+          ls -lh shell/build/lunaos-desktop
+
+      - name: Assemble Ubuntu 24.04 live rootfs with LunaOS Desktop
+        run: |
+          set -euo pipefail
+          WORKDIR="$PWD/iso-build"
+          CHROOT="$WORKDIR/chroot"
+          ISOROOT="$WORKDIR/iso"
+          rm -rf "$WORKDIR"
+          mkdir -p "$CHROOT" "$ISOROOT/casper" "$ISOROOT/boot/grub"
+
+          echo "::group::debootstrap noble"
+          sudo debootstrap --arch=amd64 --variant=minbase \
+            --include=systemd-sysv,dbus,ca-certificates,curl,sudo,locales,network-manager,bubblewrap,udev,kmod,iproute2 \
+            noble "$CHROOT" http://archive.ubuntu.com/ubuntu/
+          echo "::endgroup::"
+
+          # Enable universe & updates inside chroot for Qt 6, fonts, and kernel packages
+          sudo tee "$CHROOT/etc/apt/sources.list" >/dev/null <<'EOF'
+          deb http://archive.ubuntu.com/ubuntu noble main restricted universe multiverse
+          deb http://archive.ubuntu.com/ubuntu noble-updates main restricted universe multiverse
+          deb http://security.ubuntu.com/ubuntu noble-security main restricted universe multiverse
+          EOF
+
+          echo "lunaos" | sudo tee "$CHROOT/etc/hostname" >/dev/null
+          sudo tee "$CHROOT/etc/hosts" >/dev/null <<'EOF'
+          127.0.0.1 localhost lunaos
+          ::1       localhost ip6-localhost ip6-loopback
+          EOF
+
+          sudo mount --bind /dev "$CHROOT/dev"
+          sudo mount --bind /dev/pts "$CHROOT/dev/pts"
+          sudo mount -t proc proc "$CHROOT/proc"
+          sudo mount -t sysfs sysfs "$CHROOT/sys"
+
+          cleanup_mounts() {
+            sudo umount -lf "$CHROOT/sys" 2>/dev/null || true
+            sudo umount -lf "$CHROOT/proc" 2>/dev/null || true
+            sudo umount -lf "$CHROOT/dev/pts" 2>/dev/null || true
+            sudo umount -lf "$CHROOT/dev" 2>/dev/null || true
+          }
+          trap cleanup_mounts EXIT
+
+          echo "::group::Install kernel, casper, Qt 6 runtime, Xorg fallback & fonts in chroot"
+          sudo chroot "$CHROOT" /bin/bash -e <<'CHROOT_EOF'
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            linux-image-generic \
+            casper \
+            initramfs-tools \
+            libssl3t64 \
+            libqt6core6t64 libqt6gui6t64 libqt6network6t64 libqt6qml6 \
+            libqt6quick6 libqt6quickcontrols2-6 libqt6quicktemplates2-6 \
+            libqt6svg6 libqt6waylandcompositor6 libqt6eglfsdeviceintegration6 \
+            qt6-wayland qt6-qpa-plugins \
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+            qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml \
+            qml6-module-qtqml-workerscript qml6-module-qtwayland-compositor \
+            libegl1 libgl1 libgl1-mesa-dri libgbm1 libgles2 libdrm2 libxkbcommon0 \
+            libinput10 libmtdev1t64 libfontconfig1 libfreetype6 libdbus-1-3 \
+            xserver-xorg-core xserver-xorg-legacy xserver-xorg-input-all xserver-xorg-video-fbdev xserver-xorg-video-vesa xinit xauth \
+            fonts-inter fonts-jetbrains-mono fonts-dejavu-core \
+            flatpak
+
+          # Create unprivileged luna user (no preset weak login password; shell handles first-run setup)
+          if ! id -u luna >/dev/null 2>&1; then
+            useradd -m -s /bin/bash -G video,render,input,audio,netdev,plugdev luna
+            passwd -d luna || true
+          fi
+
+          # Enable NetworkManager and clean locale
+          systemctl enable NetworkManager.service || true
+          locale-gen en_US.UTF-8 || true
+          update-initramfs -c -k all || update-initramfs -u -k all
+
+          # Clean apt caches to keep ISO lean
+          apt-get clean
+          rm -rf /var/lib/apt/lists/*
+          CHROOT_EOF
+          echo "::endgroup::"
+
+          # Install LunaOS desktop binary, session wrapper, hardening inputs & helper
+          sudo mkdir -p "$CHROOT/opt/lunaos/bin" "$CHROOT/etc/lunaos/policies" "$CHROOT/etc/sysctl.d"
+          sudo install -m 0755 shell/build/lunaos-desktop "$CHROOT/opt/lunaos/bin/lunaos-desktop"
+          sudo install -m 0755 shell/packaging/scripts/lunaos-session "$CHROOT/opt/lunaos/bin/lunaos-session"
+          sudo install -m 0644 shell/packaging/systemd/lunaos-shell.service "$CHROOT/etc/systemd/system/lunaos-shell.service"
+          sudo install -m 0755 scripts/luna-pkg "$CHROOT/usr/local/bin/luna-pkg"
+          sudo install -m 0644 security/sysctl/99-lunaos-hardening.conf "$CHROOT/etc/sysctl.d/99-lunaos-hardening.conf"
+          sudo cp -r security/policies/* "$CHROOT/etc/lunaos/policies/"
+
+          # Session launcher with automatic DRM/eglfs -> Xorg software-render fallback for QEMU compatibility
+          sudo tee "$CHROOT/opt/lunaos/bin/lunaos-live-launch" >/dev/null <<'EOF'
+          #!/bin/sh
+          set -eu
+          export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-$(id -u)}"
+          mkdir -p "$XDG_RUNTIME_DIR"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          export QT_QUICK_CONTROLS_STYLE=Basic
+
+          if [ -e /dev/dri/card0 ]; then
+            export QT_QPA_PLATFORM=eglfs
+            export QT_QPA_EGLFS_INTEGRATION=eglfs_kms
+            /opt/lunaos/bin/lunaos-desktop --socket-name lunaos-0 && exit 0
+          fi
+
+          # Safe fallback for nomodeset / QEMU -vga std / software rendering
+          export QT_QPA_PLATFORM=xcb
+          export LIBGL_ALWAYS_SOFTWARE=1
+          exec startx /opt/lunaos/bin/lunaos-desktop --socket-name lunaos-0 -- :0 vt1 -nolisten tcp
+          EOF
+          sudo chmod 0755 "$CHROOT/opt/lunaos/bin/lunaos-live-launch"
+
+          # Autologin luna on tty1 and start LunaOS Desktop automatically
+          sudo mkdir -p "$CHROOT/etc/systemd/system/getty@tty1.service.d"
+          sudo tee "$CHROOT/etc/systemd/system/getty@tty1.service.d/autologin.conf" >/dev/null <<'EOF'
+          [Service]
+          ExecStart=
+          ExecStart=-/sbin/agetty --autologin luna --noclear %I $TERM
+          EOF
+
+          sudo tee "$CHROOT/home/luna/.bash_profile" >/dev/null <<'EOF'
+          if [ -z "${DISPLAY:-}" ] && [ "$(tty)" = "/dev/tty1" ]; then
+            exec /opt/lunaos/bin/lunaos-live-launch
+          fi
+          EOF
+          sudo chown luna:luna "$CHROOT/home/luna/.bash_profile"
+
+          # Copy kernel and initrd into ISO root before unmounting
+          VMLINUZ=$(ls "$CHROOT"/boot/vmlinuz-* | sort -V | tail -n 1)
+          INITRD=$(ls "$CHROOT"/boot/initrd.img-* | sort -V | tail -n 1)
+          sudo cp "$VMLINUZ" "$ISOROOT/casper/vmlinuz"
+          sudo cp "$INITRD" "$ISOROOT/casper/initrd"
+
+          cleanup_mounts
+          trap - EXIT
+
+          echo "::group::Pack filesystem.squashfs"
+          sudo mksquashfs "$CHROOT" "$ISOROOT/casper/filesystem.squashfs" -comp zstd -Xcompression-level 10 -noappend
+          printf "%s\n" "$(sudo du -sx --block-size=1 "$CHROOT" | cut -f1)" | sudo tee "$ISOROOT/casper/filesystem.size" >/dev/null
+          echo "::endgroup::"
+
+          # GRUB configuration (hybrid BIOS + UEFI)
+          sudo tee "$ISOROOT/boot/grub/grub.cfg" >/dev/null <<'EOF'
+          set default=0
+          set timeout=5
+
+          menuentry "LunaOS Desktop (Live)" {
+            linux /casper/vmlinuz boot=casper quiet splash ---
+            initrd /casper/initrd
+          }
+
+          menuentry "LunaOS Desktop (Safe Graphics / QEMU)" {
+            linux /casper/vmlinuz boot=casper nomodeset ---
+            initrd /casper/initrd
+          }
+
+          menuentry "LunaOS Desktop (Verbose Console)" {
+            linux /casper/vmlinuz boot=casper ---
+            initrd /casper/initrd
+          }
+          EOF
+
+          ISO_FILE="${{ inputs.iso_name || 'lunaos-desktop-live-amd64' }}.iso"
+          echo "Building $ISO_FILE ..."
+          sudo grub-mkrescue -o "$PWD/$ISO_FILE" "$ISOROOT" -- -volid "LUNAOS_LIVE"
+          ls -lh "$PWD/$ISO_FILE"
+          echo "ISO_FILE=$ISO_FILE" >> "$GITHUB_ENV"
+
+      - name: Upload bootable ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunaos-desktop-iso
+          path: ${{ env.ISO_FILE }}
+          retention-days: 14
+          if-no-files-found: error
