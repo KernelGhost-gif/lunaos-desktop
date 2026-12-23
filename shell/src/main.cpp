@@ -141,6 +141,7 @@ int main(int argc, char **argv)
     engine.rootContext()->setContextProperty(QStringLiteral("previewOpenApps"), parser.isSet(previewAppsOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewHideWidgets"), parser.isSet(hideWidgetsOption));
 
+    engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/LunaOS/qml/Compositor.qml")));
     if (engine.rootObjects().isEmpty()) {
         return -1;

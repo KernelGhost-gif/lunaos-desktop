@@ -150,16 +150,20 @@ jobs:
           CHROOT_EOF
           echo "::endgroup::"
 
-          # Install LunaOS desktop binary, session wrapper, hardening inputs & helper
-          sudo mkdir -p "$CHROOT/opt/lunaos/bin" "$CHROOT/etc/lunaos/policies" "$CHROOT/etc/sysctl.d"
+          # Install LunaOS desktop binary, QML module descriptor, session wrapper, hardening inputs & helper
+          sudo mkdir -p "$CHROOT/opt/lunaos/bin/LunaOS" "$CHROOT/usr/lib/x86_64-linux-gnu/qt6/qml/LunaOS" "$CHROOT/etc/lunaos/policies" "$CHROOT/etc/sysctl.d"
           sudo install -m 0755 shell/build/lunaos-desktop "$CHROOT/opt/lunaos/bin/lunaos-desktop"
+          if [ -f shell/build/LunaOS/qmldir ]; then
+            sudo install -m 0644 shell/build/LunaOS/qmldir "$CHROOT/opt/lunaos/bin/LunaOS/qmldir"
+            sudo install -m 0644 shell/build/LunaOS/qmldir "$CHROOT/usr/lib/x86_64-linux-gnu/qt6/qml/LunaOS/qmldir"
+          fi
           sudo install -m 0755 shell/packaging/scripts/lunaos-session "$CHROOT/opt/lunaos/bin/lunaos-session"
           sudo install -m 0644 shell/packaging/systemd/lunaos-shell.service "$CHROOT/etc/systemd/system/lunaos-shell.service"
           sudo install -m 0755 scripts/luna-pkg "$CHROOT/usr/local/bin/luna-pkg"
           sudo install -m 0644 security/sysctl/99-lunaos-hardening.conf "$CHROOT/etc/sysctl.d/99-lunaos-hardening.conf"
           sudo cp -r security/policies/* "$CHROOT/etc/lunaos/policies/"
 
-          # Session launcher with automatic DRM/eglfs -> Xorg software-render fallback for QEMU compatibility
+          # Session launcher with Qt 6.4 QML import path & automatic QEMU Xorg fallback
           sudo tee "$CHROOT/opt/lunaos/bin/lunaos-live-launch" >/dev/null <<'EOF'
           #!/bin/sh
           set -eu
@@ -167,17 +171,32 @@ jobs:
           mkdir -p "$XDG_RUNTIME_DIR"
           chmod 700 "$XDG_RUNTIME_DIR"
           export QT_QUICK_CONTROLS_STYLE=Basic
+          export QML2_IMPORT_PATH="/opt/lunaos/qml:/opt/lunaos/bin:/usr/lib/x86_64-linux-gnu/qt6/qml"
 
-          if [ -e /dev/dri/card0 ]; then
-            export QT_QPA_PLATFORM=eglfs
-            export QT_QPA_EGLFS_INTEGRATION=eglfs_kms
-            /opt/lunaos/bin/lunaos-desktop --socket-name lunaos-0 && exit 0
+          LOG="/tmp/lunaos-shell.log"
+          IS_QEMU=0
+          if [ -r /sys/class/dmi/id/sys_vendor ] && grep -qi "QEMU" /sys/class/dmi/id/sys_vendor; then
+            IS_QEMU=1
           fi
 
-          # Safe fallback for nomodeset / QEMU -vga std / software rendering
+          if [ "$IS_QEMU" -eq 0 ] && [ -e /dev/dri/card0 ]; then
+            export QT_QPA_PLATFORM=eglfs
+            export QT_QPA_EGLFS_INTEGRATION=eglfs_kms
+            if /opt/lunaos/bin/lunaos-desktop --socket-name lunaos-0 >"$LOG" 2>&1; then
+              exit 0
+            fi
+          fi
+
+          cat > "$HOME/.xinitrc" <<'XEOF'
+          #!/bin/sh
           export QT_QPA_PLATFORM=xcb
           export LIBGL_ALWAYS_SOFTWARE=1
-          exec startx /opt/lunaos/bin/lunaos-desktop --socket-name lunaos-0 -- :0 vt1 -nolisten tcp
+          export QT_QUICK_CONTROLS_STYLE=Basic
+          export QML2_IMPORT_PATH="/opt/lunaos/qml:/opt/lunaos/bin:/usr/lib/x86_64-linux-gnu/qt6/qml"
+          exec /opt/lunaos/bin/lunaos-desktop --socket-name lunaos-0 >>/tmp/lunaos-shell.log 2>&1
+          XEOF
+          chmod 0755 "$HOME/.xinitrc"
+          exec startx "$HOME/.xinitrc" -- :0 vt1 -nolisten tcp -keeptty >>"$LOG" 2>&1
           EOF
           sudo chmod 0755 "$CHROOT/opt/lunaos/bin/lunaos-live-launch"
 
@@ -220,8 +239,8 @@ jobs:
             initrd /casper/initrd
           }
 
-          menuentry "LunaOS Desktop (Safe Graphics / QEMU)" {
-            linux /casper/vmlinuz boot=casper nomodeset ---
+          menuentry "LunaOS Desktop (Safe Graphics / QEMU noapic)" {
+            linux /casper/vmlinuz boot=casper nomodeset noapic ---
             initrd /casper/initrd
           }
 
