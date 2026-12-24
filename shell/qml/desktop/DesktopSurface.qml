@@ -222,19 +222,12 @@ Item {
     Shortcut { sequence: "Ctrl+Alt+L"; context: Qt.ApplicationShortcut; onActivated: accounts.lockSession() }
     Shortcut { sequence: "Escape"; context: Qt.ApplicationShortcut; onActivated: { root.spotlightOpen = false; root.controlCenterOpen = false; root.promptOpen = false } }
 
-    Timer {
-        interval: 1200
-        running: previewOpenWindows || previewOpenCc || previewOpenSpotlight || previewOpenApps
-        repeat: false
-        onTriggered: {
-            if (previewOpenSpotlight) root.spotlightOpen = true
-            if (previewOpenCc) root.controlCenterOpen = true
-            if (previewOpenApps) root.launchApp("apps")
-            if (previewOpenWindows) {
-                root.launchApp("settings")
-            }
-        }
-    }
+    Component.onCompleted: Qt.callLater(function() {
+        if (previewOpenSpotlight) root.spotlightOpen = true
+        if (previewOpenCc) root.controlCenterOpen = true
+        if (previewOpenApps) root.launchApp("apps")
+        if (previewOpenWindows) root.launchApp("settings")
+    })
 
     Component { id: appWindowComponent; AppWindow {} }
     Component { id: privacyPage; PrivacyCenterPage {} }
