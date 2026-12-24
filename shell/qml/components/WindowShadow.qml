@@ -1,4 +1,4 @@
-// Multi-layered soft ambient drop shadow (works identically on hardware & software GL)
+// Single-pass canvas shadow to avoid stacked translucent shadow bands
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 
@@ -6,39 +6,49 @@ Item {
     id: root
     property real shadowRadius: 16
     property real intensity: 1.0
-
     z: -2
 
-    Rectangle {
+    Canvas {
+        id: shadowCanvas
         anchors.fill: parent
-        anchors.margins: -30
-        anchors.topMargin: -12
-        radius: root.shadowRadius + 30
-        color: "#000000"
-        opacity: 0.08 * root.intensity
+        antialiasing: true
+        renderStrategy: Canvas.Cooperative
+
+        function drawRoundedRect(ctx, x, y, w, h, r) {
+            const radius = Math.max(0, Math.min(r, Math.min(w, h) / 2))
+            ctx.beginPath()
+            ctx.moveTo(x + radius, y)
+            ctx.lineTo(x + w - radius, y)
+            ctx.quadraticCurveTo(x + w, y, x + w, y + radius)
+            ctx.lineTo(x + w, y + h - radius)
+            ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h)
+            ctx.lineTo(x + radius, y + h)
+            ctx.quadraticCurveTo(x, y + h, x, y + h - radius)
+            ctx.lineTo(x, y + radius)
+            ctx.quadraticCurveTo(x, y, x + radius, y)
+            ctx.closePath()
+        }
+
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.clearRect(0, 0, width, height)
+            ctx.save()
+            ctx.shadowColor = "rgba(0, 0, 0, " + Math.max(0, Math.min(0.42, 0.24 * root.intensity)) + ")"
+            ctx.shadowBlur = 24
+            ctx.shadowOffsetX = 0
+            ctx.shadowOffsetY = 7
+            ctx.fillStyle = "rgba(0, 0, 0, 0.01)"
+            drawRoundedRect(ctx, 20, 20, Math.max(0, width - 40), Math.max(0, height - 40), root.shadowRadius)
+            ctx.fill()
+            ctx.restore()
+        }
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
     }
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: -20
-        anchors.topMargin: -8
-        radius: root.shadowRadius + 20
-        color: "#000000"
-        opacity: 0.11 * root.intensity
-    }
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: -12
-        anchors.topMargin: -4
-        radius: root.shadowRadius + 12
-        color: "#000000"
-        opacity: 0.14 * root.intensity
-    }
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: -5
-        anchors.topMargin: -1
-        radius: root.shadowRadius + 5
-        color: "#000000"
-        opacity: 0.16 * root.intensity
+
+    Connections {
+        target: root
+        function onShadowRadiusChanged() { shadowCanvas.requestPaint() }
+        function onIntensityChanged() { shadowCanvas.requestPaint() }
     }
 }
