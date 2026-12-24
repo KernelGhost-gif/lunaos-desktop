@@ -112,6 +112,7 @@ def set_profile(username):
     os.chown(profile, account.pw_uid, account.pw_gid)
     os.chmod(profile, 0o644)
     os.chown(home, account.pw_uid, account.pw_gid)
+    os.chmod(home, 0o700)
 
 
 def set_autologin(username):
@@ -256,7 +257,9 @@ def main():
             fail("Linux account not found.")
         if target.pw_shell.endswith("/nologin") or target.pw_shell.endswith("/false"):
             fail("That Linux account cannot start an interactive session.")
-        if username != caller.pw_name and not member_of(caller.pw_name, "lunaos-admin"):
+        primary = PRIMARY_FILE.read_text(encoding="utf-8").strip() if PRIMARY_FILE.exists() else ""
+        first_user_handoff = caller.pw_name == "luna" and username == primary
+        if username != caller.pw_name and not member_of(caller.pw_name, "lunaos-admin") and not first_user_handoff:
             fail("Only an administrator can switch to another Linux account.")
         set_profile(username)
         set_autologin(username)
