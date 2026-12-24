@@ -72,9 +72,13 @@ void WindowModel::removeWindow(int index)
     if (index < 0 || index >= m_windows.size()) {
         return;
     }
+    const bool removedActive = m_windows.at(index).active;
     beginRemoveRows(QModelIndex(), index, index);
     m_windows.removeAt(index);
     endRemoveRows();
+    if (removedActive && !m_windows.isEmpty()) {
+        focusWindow(qMin(index, static_cast<int>(m_windows.size()) - 1));
+    }
 }
 
 void WindowModel::focusWindow(int index)
@@ -93,11 +97,20 @@ void WindowModel::focusWindow(int index)
 
 void WindowModel::setMinimized(int index, bool minimized)
 {
-    if (index < 0 || index >= m_windows.size()) {
+    if (index < 0 || index >= m_windows.size() || m_windows[index].minimized == minimized) {
         return;
     }
+    const bool wasActive = m_windows[index].active;
     m_windows[index].minimized = minimized;
     emit dataChanged(this->index(index), this->index(index), { MinimizedRole });
+    if (minimized && wasActive) {
+        for (int candidate = m_windows.size() - 1; candidate >= 0; --candidate) {
+            if (!m_windows[candidate].minimized) {
+                focusWindow(candidate);
+                return;
+            }
+        }
+    }
 }
 
 void WindowModel::toggleMaximize(int index)
@@ -114,7 +127,22 @@ void WindowModel::moveWindow(int index, int x, int y)
     if (index < 0 || index >= m_windows.size()) {
         return;
     }
-    m_windows[index].x = x;
-    m_windows[index].y = y;
+    m_windows[index].x = qMax(0, x);
+    m_windows[index].y = qMax(0, y);
     emit dataChanged(this->index(index), this->index(index), { XRole, YRole });
+}
+
+void WindowModel::resizeWindow(int index, int width, int height)
+{
+    if (index < 0 || index >= m_windows.size()) {
+        return;
+    }
+    const int nextWidth = qBound(360, width, 8192);
+    const int nextHeight = qBound(260, height, 8192);
+    if (m_windows[index].width == nextWidth && m_windows[index].height == nextHeight) {
+        return;
+    }
+    m_windows[index].width = nextWidth;
+    m_windows[index].height = nextHeight;
+    emit dataChanged(this->index(index), this->index(index), { WidthRole, HeightRole });
 }
