@@ -24,9 +24,9 @@ Item {
     signal activated()
     signal closed()
 
-    opacity: 0
+    opacity: 1
     scale: 0.93
-    visible: !minimized && opacity > 0.01
+    visible: !minimized
 
     function activateWindow() {
         minimized = false
@@ -205,7 +205,6 @@ Item {
 
     ParallelAnimation {
         id: openAnimation
-        NumberAnimation { target: root; property: "opacity"; to: 1; duration: Theme.motionNormal; easing.type: Easing.OutCubic }
         NumberAnimation { target: root; property: "scale"; to: 1; duration: Theme.motionSlow; easing.type: Easing.OutBack; easing.overshoot: 1.08 }
     }
     ParallelAnimation {
