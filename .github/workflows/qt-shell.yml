@@ -54,7 +54,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build g++ libssl-dev libpam0g-dev cpio gzip git \
+            cmake ninja-build g++ libssl-dev libpam0g-dev cpio gzip git foot \
             qt6-base-dev qt6-declarative-dev qt6-wayland-dev qt6-wayland qt6-wayland-dev-tools qt6-svg-dev \
             qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
             qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml \
@@ -89,6 +89,17 @@ jobs:
 
       - name: Exercise interactive PTY terminal input and password echo
         run: ./shell/build/terminal-service-smoke
+
+      - name: Verify an external Wayland client connects to LunaOS
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          export QT_QPA_PLATFORM=xcb
+          export QT_XCB_GL_INTEGRATION=xcb_egl
+          export QT_WAYLAND_CLIENT_BUFFER_INTEGRATION=wayland-egl
+          export LIBGL_ALWAYS_SOFTWARE=1
+          xvfb-run -a -s "-screen 0 1440x900x24" \\
+            ./shell/build/lunaos-desktop --socket-name "lunaos-client-smoke" --wayland-client-smoke
 
       - name: Capture live Qt 6 compositor screenshots
         run: |
