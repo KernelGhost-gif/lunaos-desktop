@@ -6,6 +6,7 @@
 #pragma once
 
 #include <QObject>
+#include <QHash>
 
 class QJsonObject;
 #include <QTimer>
@@ -85,13 +86,17 @@ private:
     void setError(const QString &msg);
     void updateLockoutTimer();
 
+    struct LoginLockout {
+        int failedAttempts = 0;
+        qint64 lockedUntilMs = 0;
+    };
+
     QVector<LocalAccount> m_accounts;
+    QHash<QString, LoginLockout> m_loginLockouts;
     QString m_activeUsername;
     QString m_selectedLoginUsername;
     QString m_lastError;
     bool m_locked = true;
     bool m_previewBypass = false;
-    int m_failedAttempts = 0;
-    qint64 m_lockedUntilMs = 0;
     QTimer m_lockoutTimer;
 };
