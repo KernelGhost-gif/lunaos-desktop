@@ -1,6 +1,11 @@
 name: Build LunaOS Desktop Bootable ISO
 
 on:
+  push:
+    branches:
+      - build/latest-iso-2026-12-24
+    paths:
+      - .github/workflows/build-iso.yml
   workflow_dispatch:
     inputs:
       iso_name:
@@ -282,10 +287,28 @@ jobs:
           ls -lh "$PWD/$ISO_FILE"
           echo "ISO_FILE=$ISO_FILE" >> "$GITHUB_ENV"
 
+      - name: Generate ISO checksum and build provenance
+        shell: bash
+        env:
+          ISO_FILE: ${{ env.ISO_FILE }}
+        run: |
+          set -Eeuo pipefail
+          sha256sum "$ISO_FILE" > "$ISO_FILE.sha256"
+          {
+            printf 'repository=%s\\n' "$GITHUB_REPOSITORY"
+            printf 'branch=%s\\n' "$GITHUB_REF_NAME"
+            printf 'commit=%s\\n' "$GITHUB_SHA"
+            printf 'workflow_run=%s\\n' "$GITHUB_RUN_ID"
+            printf 'iso=%s\\n' "$ISO_FILE"
+          } > BUILD-INFO.txt
+
       - name: Upload bootable ISO artifact
         uses: actions/upload-artifact@v4
         with:
           name: lunaos-desktop-iso
-          path: ${{ env.ISO_FILE }}
+          path: |
+            ${{ env.ISO_FILE }}
+            ${{ env.ISO_FILE }}.sha256
+            BUILD-INFO.txt
           retention-days: 14
           if-no-files-found: error
