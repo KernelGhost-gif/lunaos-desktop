@@ -214,10 +214,18 @@ def main():
         emit(True, username=username, home=user.pw_dir, restart_scheduled=restarted)
         return
 
-    require_admin(caller)
-
     if not valid_username(username):
         fail("Invalid Linux username.")
+
+    if action == "password":
+        if username != caller.pw_name:
+            fail("You may only change the password of your current Linux account.")
+        set_password(username, request.get("password", ""))
+        emit(True, username=username)
+        return
+
+    if action in {"add", "delete"}:
+        require_admin(caller)
 
     if action == "add":
         user = create_user(
@@ -238,13 +246,6 @@ def main():
         except KeyError:
             fail("Linux account not found.")
         run(["userdel", "--remove", username])
-        emit(True, username=username)
-        return
-
-    if action == "password":
-        if username != caller.pw_name:
-            fail("You may only change the password of your current Linux account.")
-        set_password(username, request.get("password", ""))
         emit(True, username=username)
         return
 
