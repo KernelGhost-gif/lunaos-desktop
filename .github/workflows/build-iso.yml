@@ -45,7 +45,7 @@ jobs:
             qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml \
             qml6-module-qtqml-workerscript qml6-module-qtwayland-compositor \
             libqt6svg6 libegl-dev libgl-dev \
-            debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools
+            debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools cpio gzip git
 
       - name: Build lunaos-desktop binary
         run: |
@@ -148,6 +148,9 @@ jobs:
           locale-gen en_US.UTF-8 || true
           update-initramfs -c -k all || update-initramfs -u -k all
 
+          # Flatpak needs a remote before App Store installations can resolve packages.
+          flatpak remote-add --if-not-exists --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
           # Clean apt caches to keep ISO lean
           rm -f /usr/sbin/policy-rc.d
           apt-get clean
@@ -231,6 +234,31 @@ jobs:
           EOF
           sudo chroot "$CHROOT" chown luna:luna /home/luna/.bash_profile
 
+          # Integrate szh's existing x86_64 kernel and Toybox/musl rootfs as an
+          # independently bootable LunaOS option. Keep it separate from the Qt rootfs.
+          SZH_DIR="$WORKDIR/szh"
+          git clone --quiet --depth 1 --filter=blob:none --no-checkout \
+            https://github.com/KernelGhost-gif/szh.git "$SZH_DIR"
+          git -C "$SZH_DIR" sparse-checkout init --no-cone
+          git -C "$SZH_DIR" sparse-checkout set --no-cone \
+            'linux_distro_original/distro/fs/**' \
+            'linux_distro_original/src/linux/arch/x86/boot/bzImage'
+          git -C "$SZH_DIR" checkout --quiet 0214fcc7ae18e6ca8333fcc797f29b818a938f02
+          SZH_FS="$SZH_DIR/linux_distro_original/distro/fs"
+          SZH_KERNEL="$SZH_DIR/linux_distro_original/src/linux/arch/x86/boot/bzImage"
+          test -s "$SZH_KERNEL"
+          test -s "$SZH_FS/init"
+          mkdir -p "$WORKDIR/szh-initrd/dev" "$WORKDIR/szh-initrd/proc" \
+            "$WORKDIR/szh-initrd/sys" "$WORKDIR/szh-initrd/run" "$WORKDIR/szh-initrd/tmp"
+          sudo cp -a "$SZH_FS/." "$WORKDIR/szh-initrd/"
+          sudo chmod 0755 "$WORKDIR/szh-initrd/init" "$WORKDIR/szh-initrd/bin/sh"
+          sudo chown -R root:root "$WORKDIR/szh-initrd"
+          (cd "$WORKDIR/szh-initrd" && sudo find . -print0 | sudo cpio --null --create --format=newc --owner=0:0 | gzip -1) \
+            > "$ISOROOT/casper/szh-initrd.gz"
+          sudo cp "$SZH_KERNEL" "$ISOROOT/casper/szh-bzImage"
+          echo "Integrated szh kernel and rootfs:"
+          ls -lh "$ISOROOT/casper/szh-bzImage" "$ISOROOT/casper/szh-initrd.gz"
+
           # Copy kernel and initrd into ISO root before unmounting
           VMLINUZ=$(ls "$CHROOT"/boot/vmlinuz-* | sort -V | tail -n 1)
           INITRD=$(ls "$CHROOT"/boot/initrd.img-* | sort -V | tail -n 1)
@@ -268,6 +296,11 @@ jobs:
           menuentry "LunaOS Desktop (Safe Graphics / QEMU noapic)" {
             linux /casper/vmlinuz boot=casper nomodeset noapic ---
             initrd /casper/initrd
+          }
+
+          menuentry "LunaOS szh (Toybox Linux)" {
+            linux /casper/szh-bzImage rdinit=/init console=tty0 rw
+            initrd /casper/szh-initrd.gz
           }
 
           menuentry "LunaOS Desktop (Verbose Console)" {
