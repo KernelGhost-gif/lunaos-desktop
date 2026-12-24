@@ -104,7 +104,7 @@ int main(int argc, char **argv)
     // launched .desktop entries default to wayland-0 and cannot reach lunaos-0.
     QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
     if (runtimeDir.isEmpty()) {
-        runtimeDir = QDir::temp().filePath(QStringLiteral("runtime-%1").arg(::getuid()));
+        runtimeDir = QDir(QDir::tempPath()).filePath(QStringLiteral("runtime-%1").arg(::getuid()));
         QDir().mkpath(runtimeDir);
         QFile::setPermissions(runtimeDir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
         qputenv("XDG_RUNTIME_DIR", runtimeDir.toLocal8Bit());
