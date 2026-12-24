@@ -266,7 +266,9 @@ jobs:
           # Provide console nodes before init runs; rcS mounts devtmpfs over /dev afterwards.
           sudo mknod -m 0600 "$WORKDIR/szh-initrd/dev/console" c 5 1
           sudo mknod -m 0666 "$WORKDIR/szh-initrd/dev/null" c 1 3
-          sudo chmod 0755 "$WORKDIR/szh-initrd/init" "$WORKDIR/szh-initrd/bin/sh"
+          # Git tracks the szh rootfs binaries as mode 100644; restore their executable bits.
+          sudo find "$WORKDIR/szh-initrd/bin" "$WORKDIR/szh-initrd/sbin" -type f -exec chmod 0755 {} +
+          sudo chmod 0755 "$WORKDIR/szh-initrd/init" "$WORKDIR/szh-initrd/lib/ld-musl-x86_64.so.1"
           sudo chown -R root:root "$WORKDIR/szh-initrd"
           (cd "$WORKDIR/szh-initrd" && sudo find . -print0 | sudo cpio --null --create --format=newc --owner=0:0 | gzip -1) \
             > "$ISOROOT/casper/szh-initrd.gz"
