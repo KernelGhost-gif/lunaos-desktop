@@ -127,6 +127,8 @@ def main() -> None:
         fail("Compositor.qml must define WaylandCompositor, XdgShell and use its default seat")
     if "window: Window {" not in comp_text or "sizeFollowsWindow: true" not in comp_text:
         fail("WaylandOutput must be explicitly attached to the compositor QQuickWindow")
+    if "wayland-client-smoke" not in main_text or "windows.rowCount() > 0" not in main_text:
+        fail("A connected external Wayland client must be tested through the compositor")
     main_text = (SHELL / "src" / "main.cpp").read_text(encoding="utf-8")
     if "qrc:/qt/qml/LunaOS/qml/Compositor.qml" not in main_text:
         fail("main.cpp must load qrc:/qt/qml/LunaOS/qml/Compositor.qml")
