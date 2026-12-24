@@ -10,7 +10,6 @@ import os
 import pathlib
 import pwd
 import re
-import secrets
 import subprocess
 import sys
 import time
@@ -54,7 +53,7 @@ def caller_account():
     try:
         uid = int(os.environ["SUDO_UID"])
         return pwd.getpwuid(uid)
-    except (KeyError, ValueError, KeyError):
+    except (KeyError, ValueError, OSError):
         fail("Account helper must be invoked through its approved sudo rule.")
 
 
@@ -75,7 +74,7 @@ def require_admin(caller):
 
 
 def available_groups(admin):
-    names = ["video", "render", "input", "audio", "netdev", "plugdev"]
+    names = ["lunaos-users", "video", "render", "input", "audio", "netdev", "plugdev"]
     if admin:
         names.extend(["lunaos-admin", "sudo", "adm"])
     result = []
@@ -145,8 +144,9 @@ def schedule_session_restart():
 
 
 def set_password(username, password):
-    if not isinstance(password, str) or len(password) < 8 or "\n" in password or "\r" in password or "\x00" in password:
-        fail("Password must contain at least 8 characters and no line breaks.")
+    if (not isinstance(password, str) or len(password) < 8 or len(password) > 1024
+            or "\n" in password or "\r" in password or "\x00" in password or ":" in password):
+        fail("Password must contain 8–1024 characters and no line breaks or colons.")
     try:
         run(["chpasswd"], input_text=username + ":" + password + "\n")
     except subprocess.CalledProcessError:
@@ -156,7 +156,7 @@ def set_password(username, password):
 def create_user(username, display_name, password, admin):
     if not valid_username(username):
         fail("Invalid Linux username.")
-    if not isinstance(display_name, str) or not display_name.strip() or "\n" in display_name:
+    if not isinstance(display_name, str) or not display_name.strip() or len(display_name) > 128 or any(ch in display_name for ch in "\n\r:"):
         fail("A valid display name is required.")
     try:
         pwd.getpwnam(username)
