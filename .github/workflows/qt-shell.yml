@@ -88,7 +88,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1440x900x24" \
             ./shell/build/lunaos-desktop --socket-name "lunaos-ci-1-$$" \
             --preview-desktop --wallpaper 0 --palette 0 \
-            --screenshot "$PWD/screenshots/lunaos-desktop.png" --screenshot-delay 2600
+            --screenshot "$PWD/screenshots/lunaos-desktop.png" --screenshot-delay 4000
           # 2. Detached Two-Part Glassy Spotlight Search Bar
           xvfb-run -a -s "-screen 0 1440x900x24" \
             ./shell/build/lunaos-desktop --socket-name "lunaos-ci-2-$$" \
@@ -103,7 +103,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1440x900x24" \
             ./shell/build/lunaos-desktop --socket-name "lunaos-ci-4-$$" \
             --wallpaper 0 --palette 0 --preview-apps \
-            --screenshot "$PWD/screenshots/lunaos-apps.png" --screenshot-delay 4200
+            --screenshot "$PWD/screenshots/lunaos-apps.png" --screenshot-delay 5000
           ls -lh "$PWD/screenshots"
 
       - name: Upload live compositor screenshots
