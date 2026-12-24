@@ -1,0 +1,32 @@
+#!/bin/sh
+# LunaOS Sway Wayland Session Launcher
+# SPDX-License-Identifier: GPL-3.0-only
+set -eu
+
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-$(id -u)}"
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 700 "$XDG_RUNTIME_DIR"
+
+export XDG_CURRENT_DESKTOP=sway
+export XDG_SESSION_TYPE=wayland
+export XDG_SESSION_DESKTOP=sway
+export MOZ_ENABLE_WAYLAND=1
+export QT_QPA_PLATFORM=wayland
+export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+export QT_QUICK_CONTROLS_STYLE=Basic
+export QML2_IMPORT_PATH="/opt/lunaos/qml:/opt/lunaos/bin:/usr/lib/x86_64-linux-gnu/qt6/qml"
+
+# Use built-in seat backend when seatd / logind isn't active
+if [ ! -S /run/seatd.sock ]; then
+  export LIBSEAT_BACKEND=builtin
+fi
+
+# QEMU / software-renderer compatibility (clean cursor + fast pixman rendering)
+if [ -r /sys/class/dmi/id/sys_vendor ] && grep -qi "QEMU" /sys/class/dmi/id/sys_vendor; then
+  export WLR_RENDERER=pixman
+  export WLR_RENDERER_ALLOW_SOFTWARE=1
+  export WLR_NO_HARDWARE_CURSORS=1
+fi
+
+LOG="/tmp/lunaos-sway.log"
+exec sway -c /opt/lunaos/sway/config "$@" >>"$LOG" 2>&1

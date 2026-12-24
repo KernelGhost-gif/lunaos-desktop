@@ -30,6 +30,7 @@ AppCompatService::AppCompatService(QObject *parent)
         probe(QStringLiteral("Distrobox"), QStringLiteral("Isolated Ubuntu / Debian containers"), QStringLiteral("distrobox"), QStringLiteral("ubuntu")),
         probe(QStringLiteral("Podman"), QStringLiteral("Rootless container runtime"), QStringLiteral("podman"), QStringLiteral("debian")),
         probe(QStringLiteral("AppImage (Bubblewrap)"), QStringLiteral("Portable bundles in a user-namespace sandbox"), QStringLiteral("bwrap"), QStringLiteral("appimage")),
+        probe(QStringLiteral("Sway (Tiling Wayland)"), QStringLiteral("wlroots-based tiling Wayland compositor session"), QStringLiteral("sway"), QStringLiteral("sway")),
         probe(QStringLiteral("Legacy X11"), QStringLiteral("Per-app isolated Xwayland bridge"), QStringLiteral("Xwayland"), QStringLiteral("x11")),
     };
 

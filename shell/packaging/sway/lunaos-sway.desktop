@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=LunaOS Sway
+Comment=LunaOS tiling Wayland compositor session (Misty Pine)
+Exec=/opt/lunaos/bin/lunaos-sway-session
+Type=Application
+DesktopNames=sway

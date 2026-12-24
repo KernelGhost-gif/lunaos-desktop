@@ -1,0 +1,51 @@
+#!/bin/sh
+# LunaOS Sway Status Bar — real /proc, /sys, and clock readings only
+# SPDX-License-Identifier: GPL-3.0-only
+set -eu
+
+while :; do
+  # Network (active non-lo interface from /sys/class/net/*/operstate)
+  NET="Offline"
+  if [ -d /sys/class/net ]; then
+    for iface in /sys/class/net/*; do
+      name="$(basename "$iface")"
+      [ "$name" = "lo" ] && continue
+      if [ -r "$iface/operstate" ] && [ "$(cat "$iface/operstate" 2>/dev/null)" = "up" ]; then
+        NET="$name"
+        break
+      fi
+    done
+  fi
+
+  # RAM from /proc/meminfo
+  RAM="—"
+  if [ -r /proc/meminfo ]; then
+    RAM="$(awk '
+      /^MemTotal:/ { t=$2 }
+      /^MemAvailable:/ { a=$2 }
+      END {
+        if (t > 0) printf "%.1f/%.0fG", (t-a)/(1024*1024), t/(1024*1024)
+        else printf "—"
+      }
+    ' /proc/meminfo)"
+  fi
+
+  # Load avg (1m) from /proc/loadavg
+  LOAD="—"
+  if [ -r /proc/loadavg ]; then
+    LOAD="$(awk '{ print $1 }' /proc/loadavg)"
+  fi
+
+  # Battery (only shown if a real BAT* exists)
+  BAT=""
+  for b in /sys/class/power_supply/BAT*/capacity; do
+    if [ -r "$b" ]; then
+      BAT="  |  BAT $(cat "$b")%"
+      break
+    fi
+  done
+
+  NOW="$(date '+%a %d %b  %H:%M')"
+  printf "LunaOS Sway  |  Net %s  |  RAM %s  |  Load %s%s  |  %s\n" "$NET" "$RAM" "$LOAD" "$BAT" "$NOW"
+  sleep 5
+done

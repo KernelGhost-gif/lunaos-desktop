@@ -85,7 +85,7 @@ void TerminalService::runCommand(const QString &rawCommand)
         return;
     }
     if (cmd == QStringLiteral("apps")) {
-        for (const QString &tool : { QStringLiteral("flatpak"), QStringLiteral("distrobox"), QStringLiteral("podman"), QStringLiteral("apt"), QStringLiteral("Xwayland") }) {
+        for (const QString &tool : { QStringLiteral("sway"), QStringLiteral("flatpak"), QStringLiteral("distrobox"), QStringLiteral("podman"), QStringLiteral("apt"), QStringLiteral("Xwayland") }) {
             const QString found = QStandardPaths::findExecutable(tool);
             appendLine(QStringLiteral("  %1: %2").arg(tool, found.isEmpty() ? QStringLiteral("not installed") : found));
         }

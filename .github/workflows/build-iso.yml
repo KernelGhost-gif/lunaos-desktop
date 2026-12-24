@@ -120,6 +120,7 @@ jobs:
             libinput10 libmtdev1t64 libfontconfig1 libfreetype6 libdbus-1-3 \
             xserver-xorg-core xserver-xorg-legacy xserver-xorg-input-all xserver-xorg-video-fbdev xserver-xorg-video-vesa xinit xauth \
             fonts-inter fonts-jetbrains-mono fonts-dejavu-core \
+            sway swaybg swaylock swayidle foot wofi wl-clipboard grim slurp xwayland seatd \
             flatpak
 
           # Create unprivileged luna user (no preset weak login password; shell handles first-run setup)
@@ -140,6 +141,9 @@ jobs:
 
           # Enable NetworkManager and clean locale
           systemctl enable NetworkManager.service || true
+          mkdir -p /etc/NetworkManager/conf.d
+          printf '[ifupdown]\nmanaged=true\n' > /etc/NetworkManager/conf.d/10-lunaos-ethernet.conf
+          printf '[keyfile]\nunmanaged-devices=none\n' > /etc/NetworkManager/conf.d/10-globally-managed-devices.conf
           locale-gen en_US.UTF-8 || true
           update-initramfs -c -k all || update-initramfs -u -k all
 
@@ -151,13 +155,19 @@ jobs:
           echo "::endgroup::"
 
           # Install LunaOS desktop binary, QML module descriptor, session wrapper, hardening inputs & helper
-          sudo mkdir -p "$CHROOT/opt/lunaos/bin/LunaOS" "$CHROOT/usr/lib/x86_64-linux-gnu/qt6/qml/LunaOS" "$CHROOT/etc/lunaos/policies" "$CHROOT/etc/sysctl.d"
+          sudo mkdir -p "$CHROOT/opt/lunaos/bin/LunaOS" "$CHROOT/opt/lunaos/sway" "$CHROOT/opt/lunaos/assets/wallpapers" "$CHROOT/usr/share/wayland-sessions" "$CHROOT/usr/lib/x86_64-linux-gnu/qt6/qml/LunaOS" "$CHROOT/etc/lunaos/policies" "$CHROOT/etc/sysctl.d"
           sudo install -m 0755 shell/build/lunaos-desktop "$CHROOT/opt/lunaos/bin/lunaos-desktop"
           if [ -f shell/build/LunaOS/qmldir ]; then
             sudo install -m 0644 shell/build/LunaOS/qmldir "$CHROOT/opt/lunaos/bin/LunaOS/qmldir"
             sudo install -m 0644 shell/build/LunaOS/qmldir "$CHROOT/usr/lib/x86_64-linux-gnu/qt6/qml/LunaOS/qmldir"
           fi
           sudo install -m 0755 shell/packaging/scripts/lunaos-session "$CHROOT/opt/lunaos/bin/lunaos-session"
+          sudo install -m 0755 shell/packaging/scripts/lunaos-sway-session "$CHROOT/opt/lunaos/bin/lunaos-sway-session"
+          sudo install -m 0755 shell/packaging/sway/lunaos-sway-status "$CHROOT/opt/lunaos/bin/lunaos-sway-status"
+          sudo install -m 0644 shell/packaging/sway/config "$CHROOT/opt/lunaos/sway/config"
+          sudo install -m 0644 shell/packaging/sway/foot.ini "$CHROOT/opt/lunaos/sway/foot.ini"
+          sudo install -m 0644 shell/packaging/sway/lunaos-sway.desktop "$CHROOT/usr/share/wayland-sessions/lunaos-sway.desktop"
+          sudo install -m 0644 shell/qml/assets/wallpapers/misty-pine.jpg "$CHROOT/opt/lunaos/assets/wallpapers/misty-pine.jpg"
           sudo install -m 0644 shell/packaging/systemd/lunaos-shell.service "$CHROOT/etc/systemd/system/lunaos-shell.service"
           sudo install -m 0755 scripts/luna-pkg "$CHROOT/usr/local/bin/luna-pkg"
           sudo install -m 0644 security/sysctl/99-lunaos-hardening.conf "$CHROOT/etc/sysctl.d/99-lunaos-hardening.conf"
@@ -172,6 +182,11 @@ jobs:
           chmod 700 "$XDG_RUNTIME_DIR"
           export QT_QUICK_CONTROLS_STYLE=Basic
           export QML2_IMPORT_PATH="/opt/lunaos/qml:/opt/lunaos/bin:/usr/lib/x86_64-linux-gnu/qt6/qml"
+
+          # Check if GRUB selected the Sway tiling Wayland session
+          if [ -r /proc/cmdline ] && grep -qw "lunaos.session=sway" /proc/cmdline; then
+            exec /opt/lunaos/bin/lunaos-sway-session
+          fi
 
           LOG="/tmp/lunaos-shell.log"
           IS_QEMU=0
@@ -236,6 +251,16 @@ jobs:
 
           menuentry "LunaOS Desktop (Live)" {
             linux /casper/vmlinuz boot=casper quiet splash ---
+            initrd /casper/initrd
+          }
+
+          menuentry "LunaOS Sway (Tiling Wayland)" {
+            linux /casper/vmlinuz boot=casper lunaos.session=sway quiet ---
+            initrd /casper/initrd
+          }
+
+          menuentry "LunaOS Sway (Safe Graphics / QEMU noapic)" {
+            linux /casper/vmlinuz boot=casper lunaos.session=sway nomodeset noapic ---
             initrd /casper/initrd
           }
 

@@ -102,4 +102,8 @@ target_link_libraries(lunaos-desktop PRIVATE
 
 install(TARGETS lunaos-desktop RUNTIME DESTINATION opt/lunaos/bin)
 install(PROGRAMS packaging/scripts/lunaos-session DESTINATION opt/lunaos/bin)
+install(PROGRAMS packaging/scripts/lunaos-sway-session DESTINATION opt/lunaos/bin)
+install(PROGRAMS packaging/sway/lunaos-sway-status DESTINATION opt/lunaos/bin)
+install(FILES packaging/sway/config packaging/sway/foot.ini DESTINATION opt/lunaos/sway)
+install(FILES packaging/sway/lunaos-sway.desktop DESTINATION usr/share/wayland-sessions)
 install(FILES packaging/systemd/lunaos-shell.service DESTINATION lib/systemd/system)
