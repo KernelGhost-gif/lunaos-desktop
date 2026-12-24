@@ -115,7 +115,7 @@ def main() -> None:
     if "os.chmod(PRIMARY_FILE.parent, 0o755)" not in account_helper:
         fail("The primary Linux identity marker must be readable by the unprivileged desktop")
     desktop_surface = (SHELL / "qml" / "desktop" / "DesktopSurface.qml").read_text(encoding="utf-8")
-    if re.search(r"\\bDesktopWidgets\\s*\\{", desktop_surface):
+    if re.search(r"\bDesktopWidgets\s*\{", desktop_surface):
         fail("Desktop dashboard widgets must not be rendered on the desktop surface")
     terminal_smoke = (SHELL / "tests" / "terminal_service_smoke.cpp").read_text(encoding="utf-8")
     if "stty -echo" not in terminal_smoke or "LUNAOS_PTY_SMOKE_OK" not in terminal_smoke:
