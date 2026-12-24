@@ -54,7 +54,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build g++ libssl-dev libpam0g-dev cpio gzip git foot \
+            cmake ninja-build g++ libssl-dev libpam0g-dev cpio gzip git foot qemu-system-x86 \
             qt6-base-dev qt6-declarative-dev qt6-wayland-dev qt6-wayland qt6-wayland-dev-tools qt6-svg-dev \
             qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
             qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml \
@@ -77,11 +77,112 @@ jobs:
           TMP_INITRD="$RUNNER_TEMP/szh-initrd"
           mkdir -p "$TMP_INITRD/dev" "$TMP_INITRD/proc" "$TMP_INITRD/sys" "$TMP_INITRD/run" "$TMP_INITRD/tmp"
           cp -a "$ROOTFS/." "$TMP_INITRD/"
+          sudo mknod -m 0600 "$TMP_INITRD/dev/console" c 5 1
+          sudo mknod -m 0666 "$TMP_INITRD/dev/null" c 1 3
+          printf '\\necho "SZH_INITRAMFS_READY" >/dev/console\\n' >> "$TMP_INITRD/etc/init.d/rcS"
           chmod 0755 "$TMP_INITRD/init" "$TMP_INITRD/bin/sh"
           (cd "$TMP_INITRD" && find . -print0 | cpio --null --create --format=newc --owner=0:0 | gzip -1) > "$RUNNER_TEMP/szh-initrd.gz"
           gzip -t "$RUNNER_TEMP/szh-initrd.gz"
-          gzip -cd "$RUNNER_TEMP/szh-initrd.gz" | cpio --quiet -t | grep -E '(^|/)init$'
+          gzip -cd "$RUNNER_TEMP/szh-initrd.gz" | cpio --quiet -t | grep -E '(^|/)init      - name: Configure and build lunaos-desktop
+        run: |
+          cmake -S shell -B shell/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build shell/build --parallel
+
+      - name: Exercise interactive PTY terminal input and password echo
+        run: ./shell/build/terminal-service-smoke
+
+      - name: Verify an external Wayland client connects to LunaOS
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          export QT_QPA_PLATFORM=xcb
+          export QT_XCB_GL_INTEGRATION=xcb_egl
+          export QT_WAYLAND_CLIENT_BUFFER_INTEGRATION=wayland-egl
+          export LIBGL_ALWAYS_SOFTWARE=1
+          xvfb-run -a -s "-screen 0 1440x900x24" \\
+            ./shell/build/lunaos-desktop --socket-name "lunaos-client-smoke" --wayland-client-smoke
+
+      - name: Capture live Qt 6 compositor screenshots
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          export QT_QPA_PLATFORM=xcb
+          export QT_XCB_GL_INTEGRATION=xcb_egl
+          export QT_WAYLAND_CLIENT_BUFFER_INTEGRATION=wayland-egl
+          export LIBGL_ALWAYS_SOFTWARE=1
+          mkdir -p "$PWD/screenshots"
+          # 1. Atmospheric Misty Pine Desktop (Left Rail + Hero Clock + Real System Widgets)
+          xvfb-run -a -s "-screen 0 1440x900x24" \
+            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-1-$$" \
+            --preview-desktop --wallpaper 0 --palette 0 \
+            --screenshot "$PWD/screenshots/lunaos-desktop.png" --screenshot-delay 4000
+          # 2. Detached Two-Part Glassy Spotlight Search Bar
+          xvfb-run -a -s "-screen 0 1440x900x24" \
+            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-2-$$" \
+            --wallpaper 0 --palette 1 --preview-spotlight \
+            --screenshot "$PWD/screenshots/lunaos-spotlight.png" --screenshot-delay 2600
+          # 3. Secure First-Run Login / Account Setup Screen
+          xvfb-run -a -s "-screen 0 1440x900x24" \
+            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-3-$$" \
+            --wallpaper 0 --palette 0 --preview-login \
+            --screenshot "$PWD/screenshots/lunaos-login.png" --screenshot-delay 2600
+          # 4. Real App Store & Compatibility Center
+          xvfb-run -a -s "-screen 0 1440x900x24" \
+            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-4-$$" \
+            --wallpaper 0 --palette 0 --preview-apps \
+            --screenshot "$PWD/screenshots/lunaos-apps.png" --screenshot-delay 5000
+          # Control Center and bottom-dock layout.
+          xvfb-run -a -s "-screen 0 1440x900x24" \\
+            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-cc-$" \\
+            --wallpaper 0 --palette 0 --preview-cc \\
+            --screenshot "$PWD/screenshots/lunaos-control-center.png" --screenshot-delay 3600
+          # Exercise every built-in page through the same desktop window manager.
+          for app in files privacy notes music photos settings terminal; do
+            xvfb-run -a -s "-screen 0 1440x900x24" \\
+              ./shell/build/lunaos-desktop --socket-name "lunaos-ci-$app-$" \\
+              --wallpaper 0 --palette 0 --preview-app "$app" \\
+              --screenshot "$PWD/screenshots/lunaos-$app.png" --screenshot-delay 3600
+          done
+          xvfb-run -a -s "-screen 0 1440x900x24" \\
+            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-dock-$" \\
+            --preview-desktop --preview-dock --wallpaper 0 --palette 0 \\
+            --screenshot "$PWD/screenshots/lunaos-dock.png" --screenshot-delay 3600
+
+          ls -lh "$PWD/screenshots"
+
+      - name: Upload live compositor screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunaos-desktop-screenshot
+          path: screenshots/*.png
+          if-no-files-found: error
+
+      - name: Upload compiled lunaos-desktop binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunaos-desktop-bin
+          path: |
+            shell/build/lunaos-desktop
+            shell/build/LunaOS/qmldir
+          if-no-files-found: error
+
           echo "szh initramfs validated"
+
+          # Boot the pinned kernel under TCG and prove rcS reached userspace.
+          set +e
+          timeout 20s qemu-system-x86_64 -machine accel=tcg -cpu max -m 512 -smp 2 \\
+            -kernel "$KERNEL" -initrd "$RUNNER_TEMP/szh-initrd.gz" \\
+            -append "rdinit=/init console=ttyS0,115200" \\
+            -display none -serial stdio -monitor none -no-reboot \\
+            >"$RUNNER_TEMP/szh-qemu.log" 2>&1
+          qemu_status=$?
+          set -e
+          if ! grep -q "SZH_INITRAMFS_READY" "$RUNNER_TEMP/szh-qemu.log"; then
+            cat "$RUNNER_TEMP/szh-qemu.log"
+            echo "szh kernel did not reach its initramfs readiness marker (qemu exit: $qemu_status)" >&2
+            exit 1
+          fi
+          echo "szh kernel + Toybox/musl initramfs QEMU boot: PASS"
       - name: Configure and build lunaos-desktop
         run: |
           cmake -S shell -B shell/build -G Ninja -DCMAKE_BUILD_TYPE=Release
