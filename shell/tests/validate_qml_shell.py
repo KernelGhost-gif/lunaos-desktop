@@ -88,11 +88,48 @@ def main() -> None:
             if not icon_path.is_file():
                 fail(f"{qml.relative_to(SHELL)} references missing icon: {icon}.svg")
 
+    # Guard regressions in terminal interactivity and window input isolation.
+    terminal = (SHELL / "qml" / "pages" / "TerminalPage.qml").read_text(encoding="utf-8")
+    terminal_service = (SHELL / "src" / "common" / "TerminalService.cpp").read_text(encoding="utf-8")
+    app_window = (SHELL / "qml" / "windows" / "AppWindow.qml").read_text(encoding="utf-8")
+    external_chrome = (SHELL / "qml" / "components" / "WindowChrome.qml").read_text(encoding="utf-8")
+    if "forkpty" not in terminal_service or "sendInput" not in terminal:
+        fail("Terminal must use an interactive PTY and forward user input")
+    if "echoMode: terminalService.inputEchoEnabled ? TextInput.Normal : TextInput.Password" not in terminal:
+        fail("Terminal must mask input while the PTY has echo disabled")
+    if "enabled: root.active" not in app_window or "onPressed: root.activated()" not in app_window:
+        fail("Inactive app windows must not accept content input and clicks must activate the top window")
+    if "opacity: 1" not in app_window or "property: \"opacity\"; to: 1" in app_window:
+        fail("Application windows must be opaque during updates and activation")
+    if "dragStartX + translation.x" not in external_chrome:
+        fail("External window dragging must apply translation from a fixed drag origin")
+    window_model = (SHELL / "src" / "common" / "WindowModel.cpp").read_text(encoding="utf-8")
+    if "resizeWindow" not in window_model or "windows.resizeWindow" not in external_chrome:
+        fail("External Wayland windows must support resize operations")
+    account_helper = (SHELL / "packaging" / "scripts" / "lunaos-account-helper").read_text(encoding="utf-8")
+    account_service = (SHELL / "src" / "common" / "AccountService.cpp").read_text(encoding="utf-8")
+    if "useradd" not in account_helper or "getpwnam" not in account_service or "pam_authenticate" not in account_service:
+        fail("Linux accounts must use system users and PAM rather than a shell-only account database")
+    if "accounts.json" in account_service:
+        fail("Shell-local accounts.json storage must not be used")
+    if "os.chmod(PRIMARY_FILE.parent, 0o755)" not in account_helper:
+        fail("The primary Linux identity marker must be readable by the unprivileged desktop")
+    desktop_surface = (SHELL / "qml" / "desktop" / "DesktopSurface.qml").read_text(encoding="utf-8")
+    if re.search(r"\bDesktopWidgets\s*\{", desktop_surface):
+        fail("Desktop dashboard widgets must not be rendered on the desktop surface")
+    terminal_smoke = (SHELL / "tests" / "terminal_service_smoke.cpp").read_text(encoding="utf-8")
+    if "stty -echo" not in terminal_smoke or "LUNAOS_PTY_SMOKE_OK" not in terminal_smoke:
+        fail("Terminal PTY smoke test must verify both input echo state and command output")
+
     # Verify Compositor loads QtWayland.Compositor and main.cpp loads its QRC URL.
     comp_text = (SHELL / "qml" / "Compositor.qml").read_text(encoding="utf-8")
-    if "WaylandCompositor" not in comp_text or "XdgShell" not in comp_text:
-        fail("Compositor.qml must define WaylandCompositor and XdgShell")
+    if "WaylandCompositor" not in comp_text or "XdgShell" not in comp_text or "defaultSeat" not in comp_text:
+        fail("Compositor.qml must define WaylandCompositor, XdgShell and use its default seat")
+    if "window: Window {" not in comp_text or "sizeFollowsWindow: true" not in comp_text:
+        fail("WaylandOutput must be explicitly attached to the compositor QQuickWindow")
     main_text = (SHELL / "src" / "main.cpp").read_text(encoding="utf-8")
+    if "wayland-client-smoke" not in main_text or "windows.rowCount() > 0" not in main_text:
+        fail("A connected external Wayland client must be tested through the compositor")
     if "qrc:/qt/qml/LunaOS/qml/Compositor.qml" not in main_text:
         fail("main.cpp must load qrc:/qt/qml/LunaOS/qml/Compositor.qml")
 

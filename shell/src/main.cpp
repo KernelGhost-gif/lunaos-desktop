@@ -2,12 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <QCommandLineParser>
+#include <QProcess>
+#include <QDir>
+#include <QFile>
+#include <QFileDevice>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QTimer>
 #include <QUrl>
 #include <QtQuick/QQuickWindow>
+
+#include <unistd.h>
 
 #include "common/AccountService.h"
 #include "common/AppCompatService.h"
@@ -64,6 +70,16 @@ int main(int argc, char **argv)
     const QCommandLineOption previewAppsOption(
         QStringLiteral("preview-apps"),
         QStringLiteral("Open App Store window for visual QA."));
+    const QCommandLineOption previewAppOption(
+        QStringLiteral("preview-app"),
+        QStringLiteral("Open one named internal app for visual QA."),
+        QStringLiteral("app-id"));
+    const QCommandLineOption waylandClientSmokeOption(
+        QStringLiteral("wayland-client-smoke"),
+        QStringLiteral("Launch foot and verify an external Wayland toplevel connects."));
+    const QCommandLineOption previewDockOption(
+        QStringLiteral("preview-dock"),
+        QStringLiteral("Use the bottom-dock desktop layout for visual QA."));
     const QCommandLineOption previewLoginOption(
         QStringLiteral("preview-login"),
         QStringLiteral("Show the secure login/setup screen for visual QA."));
@@ -89,15 +105,34 @@ int main(int argc, char **argv)
     parser.addOption(previewCcOption);
     parser.addOption(previewSpotlightOption);
     parser.addOption(previewAppsOption);
+    parser.addOption(previewAppOption);
+    parser.addOption(waylandClientSmokeOption);
+    parser.addOption(previewDockOption);
     parser.addOption(previewLoginOption);
     parser.addOption(previewWallpaperOption);
     parser.addOption(previewPaletteOption);
     parser.addOption(hideWidgetsOption);
     parser.process(app);
 
+    // Publish the compositor socket to child applications. Without these values,
+    // launched .desktop entries default to wayland-0 and cannot reach lunaos-0.
+    QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    if (runtimeDir.isEmpty()) {
+        runtimeDir = QDir(QDir::tempPath()).filePath(QStringLiteral("runtime-%1").arg(::getuid()));
+        QDir().mkpath(runtimeDir);
+        QFile::setPermissions(runtimeDir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+        qputenv("XDG_RUNTIME_DIR", runtimeDir.toLocal8Bit());
+    }
+    qputenv("WAYLAND_DISPLAY", parser.value(socketOption).toLocal8Bit());
+    qputenv("XDG_SESSION_TYPE", "wayland");
+    qputenv("XDG_CURRENT_DESKTOP", "LunaOS");
+
     LunaState luna;
     luna.setWallpaperIndex(parser.value(previewWallpaperOption).toInt());
     luna.setAccentIndex(parser.value(previewPaletteOption).toInt());
+    if (parser.isSet(previewDockOption)) {
+        luna.setUseLeftRail(false);
+    }
 
     AccountService accounts;
     const bool showLogin = parser.isSet(previewLoginOption);
@@ -105,7 +140,8 @@ int main(int argc, char **argv)
         || parser.isSet(previewWindowsOption)
         || parser.isSet(previewCcOption)
         || parser.isSet(previewSpotlightOption)
-        || parser.isSet(previewAppsOption);
+        || parser.isSet(previewAppsOption)
+        || parser.isSet(previewAppOption);
     if (!showLogin && anyDesktopPreview) {
         accounts.setPreviewBypass(true);
     }
@@ -139,12 +175,32 @@ int main(int argc, char **argv)
     engine.rootContext()->setContextProperty(QStringLiteral("previewOpenCc"), parser.isSet(previewCcOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewOpenSpotlight"), parser.isSet(previewSpotlightOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewOpenApps"), parser.isSet(previewAppsOption));
+    engine.rootContext()->setContextProperty(QStringLiteral("previewAppId"), parser.value(previewAppOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewHideWidgets"), parser.isSet(hideWidgetsOption));
 
     engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/LunaOS/qml/Compositor.qml")));
     if (engine.rootObjects().isEmpty()) {
         return -1;
+    }
+
+    if (parser.isSet(waylandClientSmokeOption)) {
+        QTimer::singleShot(700, &app, [&app] {
+            if (!QProcess::startDetached(QStringLiteral("/usr/bin/foot"),
+                                         { QStringLiteral("--title"), QStringLiteral("LunaOS Wayland smoke") })) {
+                qCritical("Could not launch the foot Wayland smoke client");
+                app.exit(2);
+            }
+        });
+        QTimer::singleShot(6000, &app, [&app, &windows] {
+            if (windows.rowCount() > 0) {
+                qInfo("LunaOS Wayland client smoke: PASS");
+                app.exit(0);
+            } else {
+                qCritical("LunaOS Wayland client did not create a toplevel");
+                app.exit(1);
+            }
+        });
     }
 
     if (parser.isSet(screenshotOption)) {

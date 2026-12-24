@@ -17,20 +17,22 @@ Item {
     property bool active: true
     property bool minimized: false
     property bool maximized: false
+    property real dragStartX: 0
+    property real dragStartY: 0
+    property real resizeStartWidth: 0
+    property real resizeStartHeight: 0
 
     x: maximized ? 0 : posX
     y: maximized ? 0 : posY
     width: maximized && parent ? parent.width : windowWidth
     height: maximized && parent ? parent.height : windowHeight
     visible: !minimized
+    z: root.active ? 10000 : root.windowIndex
 
-    Rectangle {
+    WindowShadow {
         anchors.fill: parent
-        anchors.margins: -12
-        radius: Theme.windowRadius + 12
-        color: Theme.shadow
-        opacity: root.active ? 0.55 : 0.25
-        z: -1
+        shadowRadius: Theme.windowRadius
+        intensity: root.active ? 0.95 : 0.48
     }
 
     Rectangle {
@@ -79,10 +81,20 @@ Item {
             DragHandler {
                 enabled: !root.maximized
                 target: null
-                onActiveChanged: if (active) windows.focusWindow(root.windowIndex)
+                onActiveChanged: {
+                    if (active) {
+                        root.dragStartX = root.posX
+                        root.dragStartY = root.posY
+                        windows.focusWindow(root.windowIndex)
+                    }
+                }
                 onTranslationChanged: {
                     if (active) {
-                        windows.moveWindow(root.windowIndex, root.posX + translation.x, root.posY + translation.y)
+                        const maxX = root.parent ? Math.max(0, root.parent.width - root.width) : 2048
+                        const maxY = root.parent ? Math.max(0, root.parent.height - 48) : 1200
+                        windows.moveWindow(root.windowIndex,
+                                           Math.round(Math.max(0, Math.min(maxX, root.dragStartX + translation.x))),
+                                           Math.round(Math.max(0, Math.min(maxY, root.dragStartY + translation.y))))
                     }
                 }
             }
@@ -96,6 +108,42 @@ Item {
             shellSurface: root.shellSurface
             focusOnClick: true
             onSurfaceDestroyed: windows.removeWindow(root.windowIndex)
+
+            TapHandler {
+                acceptedButtons: Qt.LeftButton
+                gesturePolicy: TapHandler.DragThreshold
+                onTapped: windows.focusWindow(root.windowIndex)
+            }
+        }
+    }
+
+    Item {
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        width: 20
+        height: 20
+        visible: !root.maximized
+        z: 5
+
+        HoverHandler { cursorShape: Qt.SizeFDiagCursor }
+        DragHandler {
+            target: null
+            onActiveChanged: {
+                if (active) {
+                    root.resizeStartWidth = root.windowWidth
+                    root.resizeStartHeight = root.windowHeight
+                    windows.focusWindow(root.windowIndex)
+                }
+            }
+            onTranslationChanged: {
+                if (active && root.parent) {
+                    const maxWidth = Math.max(360, root.parent.width - root.x)
+                    const maxHeight = Math.max(260, root.parent.height - root.y)
+                    windows.resizeWindow(root.windowIndex,
+                        Math.round(Math.max(360, Math.min(maxWidth, root.resizeStartWidth + translation.x))),
+                        Math.round(Math.max(260, Math.min(maxHeight, root.resizeStartHeight + translation.y))))
+                }
+            }
         }
     }
 }

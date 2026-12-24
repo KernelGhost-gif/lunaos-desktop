@@ -1,4 +1,4 @@
-// Real Interactive Terminal (wired to C++ TerminalService)
+// Real Interactive PTY Terminal
 // SPDX-License-Identifier: GPL-3.0-only
 import QtQuick
 import QtQuick.Controls
@@ -8,7 +8,15 @@ import LunaOS
 Rectangle {
     id: root
     property var desktop
-    color: "#DC0A0F1D"
+    property bool windowActive: false
+    color: "#F20A0F1D"
+
+    function focusTerminal() {
+        if (windowActive) Qt.callLater(() => cmdInput.forceActiveFocus())
+    }
+
+    onWindowActiveChanged: focusTerminal()
+    Component.onCompleted: focusTerminal()
 
     ColumnLayout {
         anchors.fill: parent
@@ -22,19 +30,21 @@ Rectangle {
             contentHeight: outText.implicitHeight + 8
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-            Text {
+            TextEdit {
                 id: outText
                 width: outScroll.width
                 text: terminalService.output
+                readOnly: true
+                selectByMouse: true
+                cursorVisible: false
                 color: "#E2E8F0"
                 font.family: Theme.monoFont
                 font.pixelSize: 12
-                wrapMode: Text.WrapAnywhere
-                lineHeight: 1.35
-                onTextChanged: outScroll.contentY = Math.max(0, outScroll.contentHeight - outScroll.height)
+                wrapMode: TextEdit.WrapAnywhere
+                textFormat: TextEdit.PlainText
+                onTextChanged: Qt.callLater(() => outScroll.contentY = Math.max(0, outScroll.contentHeight - outScroll.height))
             }
         }
 
@@ -43,26 +53,41 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-
             Text {
-                text: terminalService.cwd + " %"
+                text: "›"
                 color: "#38BDF8"
                 font.family: Theme.monoFont
-                font.pixelSize: 12
+                font.pixelSize: 16
                 font.weight: Font.DemiBold
             }
-
             TextInput {
                 id: cmdInput
                 Layout.fillWidth: true
+                enabled: root.windowActive
                 color: "#FFFFFF"
                 font.family: Theme.monoFont
                 font.pixelSize: 12
                 selectionColor: Theme.accent
-                focus: true
+                echoMode: terminalService.inputEchoEnabled ? TextInput.Normal : TextInput.Password
+                activeFocusOnTab: true
                 onAccepted: {
-                    terminalService.runCommand(text)
+                    terminalService.sendInput(text + "\n")
                     text = ""
+                }
+                Keys.onPressed: function(event) {
+                    if ((event.key === Qt.Key_C || event.key === Qt.Key_D) &&
+                            (event.modifiers & Qt.ControlModifier)) {
+                        terminalService.sendControl(event.key === Qt.Key_C ? 3 : 4)
+                        event.accepted = true
+                    }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: terminalService.inputEchoEnabled ? "Enter a command…" : "Password (input hidden)…"
+                    color: "#718096"
+                    font.family: Theme.monoFont
+                    font.pixelSize: 12
+                    visible: parent.text.length === 0
                 }
             }
         }

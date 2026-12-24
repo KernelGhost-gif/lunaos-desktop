@@ -51,7 +51,7 @@ RowLayout {
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 10; spacing: 9
                         AppIcon { width: 18; height: 18; source: "../assets/app-icons/files.svg"; fullArtwork: true }
-                        Text { text: modelData; color: Theme.text; font.pixelSize: 13; font.weight: root.activePlace === modelData ? Font.DemiBold : Font.Normal }
+                        Text { Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft; verticalAlignment: Text.AlignVCenter; text: modelData; color: Theme.text; font.pixelSize: 13; font.weight: root.activePlace === modelData ? Font.DemiBold : Font.Normal }
                     }
                     HoverHandler { id: pHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler {

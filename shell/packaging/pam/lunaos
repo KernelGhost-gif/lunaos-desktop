@@ -1,0 +1,3 @@
+# LunaOS desktop session authentication through the system's Linux account database.
+@include common-auth
+@include common-account

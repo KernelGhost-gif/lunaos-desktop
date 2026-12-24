@@ -1,0 +1,286 @@
+#!/usr/bin/python3
+# LunaOS privileged Linux account helper.
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# This program is called through one exact sudoers command. All arguments and
+# secrets arrive as JSON on stdin; passwords are never placed in argv or logs.
+import grp
+import json
+import os
+import pathlib
+import pwd
+import re
+import subprocess
+import sys
+import time
+
+USERNAME_RE = re.compile(r"^[a-z][a-z0-9._-]{1,31}$")
+PRIMARY_FILE = pathlib.Path("/var/lib/lunaos/primary-user")
+GETTY_OVERRIDE = pathlib.Path("/etc/systemd/system/getty@tty1.service.d/autologin.conf")
+PROFILE = """if [ -z "${DISPLAY:-}" ] && [ "$(tty)" = "/dev/tty1" ]; then
+  exec /opt/lunaos/bin/lunaos-live-launch
+fi
+"""
+
+
+def emit(ok, **payload):
+    payload["ok"] = ok
+    sys.stdout.write(json.dumps(payload, separators=(",", ":")) + "\n")
+    sys.stdout.flush()
+
+
+def fail(message):
+    emit(False, error=message)
+    raise SystemExit(1)
+
+
+def run(command, *, input_text=None, check=True):
+    return subprocess.run(
+        command,
+        input=input_text,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=check,
+    )
+
+
+def valid_username(value):
+    return isinstance(value, str) and USERNAME_RE.fullmatch(value) is not None
+
+
+def caller_account():
+    try:
+        uid = int(os.environ["SUDO_UID"])
+        return pwd.getpwuid(uid)
+    except (KeyError, ValueError, OSError):
+        fail("Account helper must be invoked through its approved sudo rule.")
+
+
+def member_of(username, group_name):
+    try:
+        group = grp.getgrnam(group_name)
+        account = pwd.getpwnam(username)
+    except KeyError:
+        return False
+    if account.pw_gid == group.gr_gid:
+        return True
+    return username in group.gr_mem
+
+
+def require_admin(caller):
+    if not (member_of(caller.pw_name, "lunaos-admin") or caller.pw_uid == 0):
+        fail("Administrator privileges are required for this operation.")
+
+
+def available_groups(admin):
+    names = ["lunaos-users", "video", "render", "input", "audio", "netdev", "plugdev"]
+    if admin:
+        names.extend(["lunaos-admin", "sudo", "adm"])
+    result = []
+    for name in names:
+        try:
+            grp.getgrnam(name)
+            if name not in result:
+                result.append(name)
+        except KeyError:
+            continue
+    return result
+
+
+def write_primary(username):
+    PRIMARY_FILE.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    # The primary username is not secret; the unprivileged desktop must read it
+    # to stop first-run setup and select the user's real Linux identity.
+    os.chown(PRIMARY_FILE.parent, 0, 0)
+    os.chmod(PRIMARY_FILE.parent, 0o755)
+    temp = PRIMARY_FILE.with_name(PRIMARY_FILE.name + ".tmp")
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, (username + "\n").encode("utf-8"))
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    os.chown(temp, 0, 0)
+    os.chmod(temp, 0o644)
+    os.replace(temp, PRIMARY_FILE)
+
+
+def set_profile(username):
+    account = pwd.getpwnam(username)
+    home = pathlib.Path(account.pw_dir)
+    home.mkdir(mode=0o755, parents=True, exist_ok=True)
+    profile = home / ".bash_profile"
+    profile.write_text(PROFILE, encoding="utf-8")
+    os.chown(profile, account.pw_uid, account.pw_gid)
+    os.chmod(profile, 0o644)
+    os.chown(home, account.pw_uid, account.pw_gid)
+    os.chmod(home, 0o700)
+
+
+def set_autologin(username):
+    if not valid_username(username):
+        fail("Invalid Linux username.")
+    GETTY_OVERRIDE.parent.mkdir(parents=True, exist_ok=True)
+    content = (
+        "[Service]\n"
+        "ExecStart=\n"
+        f"ExecStart=-/sbin/agetty --autologin {username} --noclear %I $TERM\n"
+    )
+    temp = GETTY_OVERRIDE.with_name(GETTY_OVERRIDE.name + ".tmp")
+    temp.write_text(content, encoding="utf-8")
+    os.chown(temp, 0, 0)
+    os.chmod(temp, 0o644)
+    os.replace(temp, GETTY_OVERRIDE)
+    run(["systemctl", "daemon-reload"], check=False)
+
+
+def schedule_session_restart():
+    unit = "lunaos-session-switch-" + str(os.getpid()) + "-" + str(time.time_ns())
+    result = run(
+        [
+            "systemd-run", "--quiet", "--no-block", "--on-active=3s",
+            "--unit=" + unit, "/bin/systemctl", "restart", "getty@tty1.service",
+        ],
+        check=False,
+    )
+    return result.returncode == 0
+
+
+def set_password(username, password):
+    if (not isinstance(password, str) or len(password) < 8 or len(password) > 1024
+            or "\n" in password or "\r" in password or "\x00" in password or ":" in password):
+        fail("Password must contain 8–1024 characters and no line breaks or colons.")
+    try:
+        run(["chpasswd"], input_text=username + ":" + password + "\n")
+    except subprocess.CalledProcessError:
+        fail("Linux could not update the account password.")
+
+
+def create_user(username, display_name, password, admin):
+    if not valid_username(username):
+        fail("Invalid Linux username.")
+    if not isinstance(display_name, str) or not display_name.strip() or len(display_name) > 128 or any(ch in display_name for ch in "\n\r:"):
+        fail("A valid display name is required.")
+    try:
+        pwd.getpwnam(username)
+        fail("That Linux username already exists.")
+    except KeyError:
+        pass
+
+    groups = available_groups(admin)
+    command = ["useradd", "--create-home", "--shell", "/bin/bash", "--comment", display_name.strip()]
+    if groups:
+        command.extend(["--groups", ",".join(groups)])
+    command.append(username)
+    try:
+        run(command)
+        set_password(username, password)
+        set_profile(username)
+    except BaseException:
+        try:
+            run(["userdel", "--remove", username], check=False)
+        except Exception:
+            pass
+        raise
+    return pwd.getpwnam(username)
+
+
+def main():
+    try:
+        request = json.load(sys.stdin)
+    except Exception:
+        fail("Invalid account-helper request.")
+    if not isinstance(request, dict):
+        fail("Invalid account-helper request.")
+
+    caller = caller_account()
+    action = request.get("action")
+    username = request.get("username", "")
+    if action not in {"bootstrap", "add", "delete", "password", "switch"}:
+        fail("Unsupported Linux account operation.")
+
+    if action == "bootstrap":
+        if caller.pw_name != "luna" or PRIMARY_FILE.exists():
+            fail("First-user setup is no longer available.")
+        user = create_user(
+            username,
+            request.get("display_name", ""),
+            request.get("password", ""),
+            True,
+        )
+        write_primary(username)
+        set_autologin(username)
+        # Retire the temporary live-session identity. The new account owns the
+        # next session and its own /home/<username>.
+        run(["passwd", "--lock", "luna"], check=False)
+        run(["gpasswd", "--delete", "luna", "lunaos-admin"], check=False)
+        restarted = schedule_session_restart()
+        emit(True, username=username, home=user.pw_dir, restart_scheduled=restarted)
+        return
+
+    if not valid_username(username):
+        fail("Invalid Linux username.")
+
+    if action == "password":
+        if username != caller.pw_name:
+            fail("You may only change the password of your current Linux account.")
+        set_password(username, request.get("password", ""))
+        emit(True, username=username)
+        return
+
+    if action in {"add", "delete"}:
+        require_admin(caller)
+
+    if action == "add":
+        user = create_user(
+            username,
+            request.get("display_name", ""),
+            request.get("password", ""),
+            bool(request.get("admin", False)),
+        )
+        emit(True, username=username, home=user.pw_dir)
+        return
+
+    if action == "delete":
+        primary = PRIMARY_FILE.read_text(encoding="utf-8").strip() if PRIMARY_FILE.exists() else ""
+        if username in {caller.pw_name, primary, "root", "luna"}:
+            fail("The active, primary or system account cannot be deleted.")
+        try:
+            pwd.getpwnam(username)
+        except KeyError:
+            fail("Linux account not found.")
+        run(["userdel", "--remove", username])
+        emit(True, username=username)
+        return
+
+    if action == "switch":
+        try:
+            target = pwd.getpwnam(username)
+        except KeyError:
+            fail("Linux account not found.")
+        if target.pw_shell.endswith("/nologin") or target.pw_shell.endswith("/false"):
+            fail("That Linux account cannot start an interactive session.")
+        primary = PRIMARY_FILE.read_text(encoding="utf-8").strip() if PRIMARY_FILE.exists() else ""
+        first_user_handoff = caller.pw_name == "luna" and username == primary
+        if username != caller.pw_name and not member_of(caller.pw_name, "lunaos-admin") and not first_user_handoff:
+            fail("Only an administrator can switch to another Linux account.")
+        set_profile(username)
+        set_autologin(username)
+        restarted = schedule_session_restart()
+        emit(True, username=username, home=target.pw_dir, restart_scheduled=restarted)
+        return
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        detail = (error.stderr or "").strip()
+        emit(False, error=detail or "Linux account operation failed.")
+        raise SystemExit(1)
+    except SystemExit:
+        raise
+    except Exception:
+        emit(False, error="Unexpected Linux account-helper failure.")
+        raise SystemExit(1)

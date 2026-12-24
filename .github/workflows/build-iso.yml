@@ -39,13 +39,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build g++ libssl-dev \
+            cmake ninja-build g++ libssl-dev libpam0g-dev \
             qt6-base-dev qt6-declarative-dev qt6-wayland-dev qt6-wayland qt6-wayland-dev-tools qt6-svg-dev \
             qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
             qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml \
             qml6-module-qtqml-workerscript qml6-module-qtwayland-compositor \
             libqt6svg6 libegl-dev libgl-dev \
-            debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools
+            debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools cpio gzip git
 
       - name: Build lunaos-desktop binary
         run: |
@@ -101,7 +101,7 @@ jobs:
           export DEBIAN_FRONTEND=noninteractive
           apt-get update
           apt-get install -y --no-install-recommends \
-            systemd-sysv dbus udev kmod iproute2 ca-certificates curl sudo locales \
+            systemd-sysv dbus udev kmod iproute2 ca-certificates curl sudo locales python3 libpam0g \
             network-manager bubblewrap \
             linux-image-generic \
             casper \
@@ -122,10 +122,16 @@ jobs:
             sway swaybg swaylock swayidle foot wofi wl-clipboard grim slurp xwayland seatd \
             flatpak
 
-          # Create unprivileged luna user (no preset weak login password; shell handles first-run setup)
+          # Create the restricted account-management group and temporary live-session user.
+          if ! getent group lunaos-admin >/dev/null 2>&1; then
+            groupadd --system lunaos-admin
+          fi
+          if ! getent group lunaos-users >/dev/null 2>&1; then
+            groupadd --system lunaos-users
+          fi
           if ! id -u luna >/dev/null 2>&1; then
             LUNA_GROUPS=""
-            for g in video render input audio netdev plugdev; do
+            for g in video render input audio netdev plugdev lunaos-admin lunaos-users; do
               if getent group "$g" >/dev/null 2>&1; then
                 LUNA_GROUPS="${LUNA_GROUPS:+$LUNA_GROUPS,}$g"
               fi
@@ -148,6 +154,9 @@ jobs:
           locale-gen en_US.UTF-8 || true
           update-initramfs -c -k all || update-initramfs -u -k all
 
+          # Flatpak needs a remote before App Store installations can resolve packages.
+          flatpak remote-add --if-not-exists --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
           # Clean apt caches to keep ISO lean
           rm -f /usr/sbin/policy-rc.d
           apt-get clean
@@ -156,7 +165,7 @@ jobs:
           echo "::endgroup::"
 
           # Install LunaOS desktop binary, QML module descriptor, session wrapper and shell helper
-          sudo mkdir -p "$CHROOT/opt/lunaos/bin/LunaOS" "$CHROOT/opt/lunaos/sway" "$CHROOT/opt/lunaos/assets/wallpapers" "$CHROOT/usr/share/wayland-sessions" "$CHROOT/usr/lib/x86_64-linux-gnu/qt6/qml/LunaOS"
+          sudo mkdir -p "$CHROOT/opt/lunaos/bin/LunaOS" "$CHROOT/opt/lunaos/sway" "$CHROOT/opt/lunaos/assets/wallpapers" "$CHROOT/usr/share/wayland-sessions" "$CHROOT/usr/lib/x86_64-linux-gnu/qt6/qml/LunaOS" "$CHROOT/usr/local/libexec" "$CHROOT/etc/sudoers.d" "$CHROOT/etc/pam.d"
           sudo install -m 0755 shell/build/lunaos-desktop "$CHROOT/opt/lunaos/bin/lunaos-desktop"
           if [ -f shell/build/LunaOS/qmldir ]; then
             sudo install -m 0644 shell/build/LunaOS/qmldir "$CHROOT/opt/lunaos/bin/LunaOS/qmldir"
@@ -171,6 +180,10 @@ jobs:
           sudo install -m 0644 shell/qml/assets/wallpapers/misty-pine.jpg "$CHROOT/opt/lunaos/assets/wallpapers/misty-pine.jpg"
           sudo install -m 0644 shell/packaging/systemd/lunaos-shell.service "$CHROOT/etc/systemd/system/lunaos-shell.service"
           sudo install -m 0755 shell/packaging/scripts/luna-pkg "$CHROOT/usr/local/bin/luna-pkg"
+          sudo install -m 0755 shell/packaging/scripts/lunaos-account-helper "$CHROOT/usr/local/libexec/lunaos-account-helper"
+          sudo install -m 0440 shell/packaging/sudoers/lunaos-account-helper "$CHROOT/etc/sudoers.d/lunaos-account-helper"
+          sudo install -m 0644 shell/packaging/pam/lunaos "$CHROOT/etc/pam.d/lunaos"
+          sudo chroot "$CHROOT" visudo -cf /etc/sudoers.d/lunaos-account-helper
 
           # Session launcher with Qt 6.4 QML import path & automatic QEMU Xorg fallback
           sudo tee "$CHROOT/opt/lunaos/bin/lunaos-live-launch" >/dev/null <<'EOF'
@@ -206,6 +219,8 @@ jobs:
           xsetroot -cursor_name left_ptr 2>/dev/null || true
           xrandr -s 1440x900 2>/dev/null || xrandr -s 1280x800 2>/dev/null || true
           export QT_QPA_PLATFORM=xcb
+          export QT_XCB_GL_INTEGRATION=xcb_egl
+          export QT_WAYLAND_CLIENT_BUFFER_INTEGRATION=wayland-egl
           export LIBGL_ALWAYS_SOFTWARE=1
           export QT_QUICK_CONTROLS_STYLE=Basic
           export QML2_IMPORT_PATH="/opt/lunaos/qml:/opt/lunaos/bin:/usr/lib/x86_64-linux-gnu/qt6/qml"
@@ -230,6 +245,45 @@ jobs:
           fi
           EOF
           sudo chroot "$CHROOT" chown luna:luna /home/luna/.bash_profile
+
+          # Integrate szh's existing x86_64 kernel and Toybox/musl rootfs as an
+          # independently bootable LunaOS option. Keep it separate from the Qt rootfs.
+          SZH_DIR="$WORKDIR/szh"
+          git clone --quiet --depth 1 --filter=blob:none --no-checkout \
+            https://github.com/KernelGhost-gif/szh.git "$SZH_DIR"
+          git -C "$SZH_DIR" sparse-checkout init --no-cone
+          git -C "$SZH_DIR" sparse-checkout set --no-cone \
+            'linux_distro_original/distro/fs/**' \
+            'linux_distro_original/src/linux/arch/x86/boot/bzImage'
+          git -C "$SZH_DIR" checkout --quiet 0214fcc7ae18e6ca8333fcc797f29b818a938f02
+          SZH_FS="$SZH_DIR/linux_distro_original/distro/fs"
+          SZH_KERNEL="$SZH_DIR/linux_distro_original/src/linux/arch/x86/boot/bzImage"
+          test -s "$SZH_KERNEL"
+          test -s "$SZH_FS/init"
+          mkdir -p "$WORKDIR/szh-initrd/dev" "$WORKDIR/szh-initrd/proc" \
+            "$WORKDIR/szh-initrd/sys" "$WORKDIR/szh-initrd/run" "$WORKDIR/szh-initrd/tmp"
+          sudo cp -a "$SZH_FS/." "$WORKDIR/szh-initrd/"
+          sudo tee "$WORKDIR/szh-initrd/etc/init.d/rcS" >/dev/null <<'RC'
+          #!/bin/sh
+          mkdir -p /dev /proc /sys
+          mount -t proc proc /proc 2>/dev/null || true
+          mount -t sysfs sysfs /sys 2>/dev/null || true
+          mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+          RC
+          # Provide console nodes before init runs; rcS mounts devtmpfs over /dev afterwards.
+          sudo mknod -m 0600 "$WORKDIR/szh-initrd/dev/console" c 5 1
+          sudo mknod -m 0666 "$WORKDIR/szh-initrd/dev/null" c 1 3
+          # Git tracks the szh rootfs binaries as mode 100644; restore their executable bits.
+          sudo find "$WORKDIR/szh-initrd/bin" "$WORKDIR/szh-initrd/sbin" -type f -exec chmod 0755 {} +
+          sudo chmod 0755 "$WORKDIR/szh-initrd/init" "$WORKDIR/szh-initrd/lib/ld-musl-x86_64.so.1" "$WORKDIR/szh-initrd/etc/init.d/rcS"
+          sudo chown -R root:root "$WORKDIR/szh-initrd"
+          (cd "$WORKDIR/szh-initrd" && sudo find . -print0 | sudo cpio --null --create --format=newc --owner=0:0 | gzip -1) \
+            > "$ISOROOT/casper/szh-initrd.gz"
+          sudo cp "$SZH_KERNEL" "$ISOROOT/casper/szh-bzImage"
+          gzip -t "$ISOROOT/casper/szh-initrd.gz"
+          gzip -cd "$ISOROOT/casper/szh-initrd.gz" | cpio --quiet -t | grep -E '(^|/)init$'
+          echo "szh initramfs archive verified"
+          ls -lh "$ISOROOT/casper/szh-bzImage" "$ISOROOT/casper/szh-initrd.gz"
 
           # Copy kernel and initrd into ISO root before unmounting
           VMLINUZ=$(ls "$CHROOT"/boot/vmlinuz-* | sort -V | tail -n 1)
@@ -268,6 +322,11 @@ jobs:
           menuentry "LunaOS Desktop (Safe Graphics / QEMU noapic)" {
             linux /casper/vmlinuz boot=casper nomodeset noapic ---
             initrd /casper/initrd
+          }
+
+          menuentry "LunaOS szh (Toybox Linux)" {
+            linux /casper/szh-bzImage rdinit=/init console=tty0 rw
+            initrd /casper/szh-initrd.gz
           }
 
           menuentry "LunaOS Desktop (Verbose Console)" {

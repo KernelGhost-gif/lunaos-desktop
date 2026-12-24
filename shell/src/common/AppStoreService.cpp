@@ -415,8 +415,30 @@ bool AppStoreService::launchDesktopApp(const QString &desktopPath)
         return false;
     }
 
+    QProcess process;
+    process.setProgram(resolved);
+    process.setArguments(args.mid(1));
+    process.setWorkingDirectory(QDir::homePath());
+
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    const QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    const QString waylandDisplay = qEnvironmentVariable("WAYLAND_DISPLAY");
+    const QString waylandSocket = runtimeDir.isEmpty() || waylandDisplay.isEmpty()
+        ? QString() : QDir(runtimeDir).filePath(waylandDisplay);
+    if (!waylandSocket.isEmpty() && QFileInfo::exists(waylandSocket)) {
+        environment.insert(QStringLiteral("XDG_RUNTIME_DIR"), runtimeDir);
+        environment.insert(QStringLiteral("WAYLAND_DISPLAY"), waylandDisplay);
+        environment.insert(QStringLiteral("XDG_SESSION_TYPE"), QStringLiteral("wayland"));
+        environment.insert(QStringLiteral("XDG_CURRENT_DESKTOP"), QStringLiteral("LunaOS"));
+        environment.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("wayland"));
+        environment.insert(QStringLiteral("GDK_BACKEND"), QStringLiteral("wayland,x11"));
+        environment.insert(QStringLiteral("MOZ_ENABLE_WAYLAND"), QStringLiteral("1"));
+        environment.insert(QStringLiteral("SDL_VIDEODRIVER"), QStringLiteral("wayland"));
+    }
+    process.setProcessEnvironment(environment);
+
     qint64 pid = 0;
-    const bool ok = QProcess::startDetached(resolved, args.mid(1), QDir::homePath(), &pid);
+    const bool ok = process.startDetached(&pid);
     setLaunchMessage(ok
         ? QStringLiteral("Launched %1 (pid %2)").arg(QFileInfo(resolved).fileName()).arg(pid)
         : QStringLiteral("Failed to launch %1").arg(program));

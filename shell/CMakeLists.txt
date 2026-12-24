@@ -10,6 +10,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 WaylandCompositor)
 find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+find_library(PAM_LIBRARY pam REQUIRED)
+if(UNIX AND NOT APPLE)
+    find_library(LIBUTIL util REQUIRED)
+endif()
 qt_standard_project_setup()
 
 qt_add_executable(lunaos-desktop)
@@ -99,7 +103,21 @@ target_link_libraries(lunaos-desktop PRIVATE
     Qt6::QuickControls2
     Qt6::WaylandCompositor
     OpenSSL::Crypto
+    ${PAM_LIBRARY}
 )
+if(UNIX AND NOT APPLE)
+    target_link_libraries(lunaos-desktop PRIVATE ${LIBUTIL})
+
+    # The smoke executable exercises the same PTY service used by TerminalPage.
+    qt_add_executable(terminal-service-smoke
+        tests/terminal_service_smoke.cpp
+        src/common/TerminalService.h
+        src/common/TerminalService.cpp
+    )
+    target_include_directories(terminal-service-smoke PRIVATE src)
+    target_link_libraries(terminal-service-smoke PRIVATE Qt6::Core ${LIBUTIL})
+    target_compile_options(terminal-service-smoke PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 
 install(TARGETS lunaos-desktop RUNTIME DESTINATION opt/lunaos/bin)
 install(PROGRAMS packaging/scripts/lunaos-session DESTINATION opt/lunaos/bin)

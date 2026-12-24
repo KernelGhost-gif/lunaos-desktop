@@ -1,0 +1,2 @@
+# The helper accepts only validated JSON operations on stdin.
+%lunaos-users ALL=(root) NOPASSWD: /usr/local/libexec/lunaos-account-helper

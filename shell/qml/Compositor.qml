@@ -10,6 +10,14 @@ WaylandCompositor {
     id: compositor
     socketName: waylandSocketName
 
+    // WaylandCompositor owns its defaultSeat; use that compositor-managed seat
+    // instead of trying to instantiate the uncreatable WaylandSeat wrapper.
+    Component.onCompleted: {
+        if (!compositor.defaultSeat) {
+            console.error("LunaOS compositor has no default Wayland seat")
+        }
+    }
+
     XdgShell {
         onToplevelCreated: (xdgToplevel, xdgSurface) => {
             windows.addWindow(xdgSurface, xdgToplevel)
@@ -25,9 +33,10 @@ WaylandCompositor {
 
     WaylandOutput {
         scaleFactor: 1
+        sizeFollowsWindow: true
         automaticFrameCallback: true
 
-        Window {
+        window: Window {
             id: rootWindow
             visible: true
             visibility: Window.FullScreen
@@ -37,11 +46,6 @@ WaylandCompositor {
             height: Screen.height > 0 ? Screen.height : 800
             color: Theme.desktopBg
             flags: Qt.FramelessWindowHint | Qt.Window
-
-            HoverHandler {
-                target: null
-                cursorShape: Qt.ArrowCursor
-            }
 
             Binding { target: Theme; property: "darkMode"; value: luna.darkMode }
             Binding { target: Theme; property: "accentIndex"; value: luna.accentIndex }

@@ -47,7 +47,8 @@ QtObject {
     readonly property color menuBarBg: "transparent"
     readonly property color menuBarBorder: withAlpha(p.hero, 0.14)
 
-    readonly property color windowBg: withAlpha(darkMode ? p.glass : "#F8FAFC", clamp(effGlass + 0.14, 0.52, 0.98))
+    // Opaque windows prevent covered text and controls bleeding through.
+    readonly property color windowBg: darkMode ? p.glass : "#F8FAFC"
     readonly property color sidebarBg: withAlpha(darkMode ? p.glass : "#EEF2F7", clamp(effGlass - 0.16, 0.24, 0.88))
     readonly property color cardBg: darkMode ? withAlpha("#FFFFFF", 0.07) : withAlpha("#FFFFFF", 0.68)
     readonly property color cardBgHover: darkMode ? withAlpha("#FFFFFF", 0.13) : withAlpha("#FFFFFF", 0.88)
@@ -92,7 +93,7 @@ QtObject {
     readonly property int menuBarHeight: 30
     readonly property int dockHeight: 66
     readonly property int titleBarHeight: 44
-    readonly property int windowRadius: 22
+    readonly property int windowRadius: 18
     readonly property int panelRadius: 16
     readonly property int cardRadius: 14
 
