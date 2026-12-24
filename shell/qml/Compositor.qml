@@ -33,9 +33,10 @@ WaylandCompositor {
 
     WaylandOutput {
         scaleFactor: 1
+        sizeFollowsWindow: true
         automaticFrameCallback: true
 
-        Window {
+        window: Window {
             id: rootWindow
             visible: true
             visibility: Window.FullScreen
