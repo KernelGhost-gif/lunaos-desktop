@@ -88,9 +88,23 @@ def main() -> None:
             if not icon_path.is_file():
                 fail(f"{qml.relative_to(SHELL)} references missing icon: {icon}.svg")
 
+    # Guard regressions in terminal interactivity and window input isolation.
+    terminal = (SHELL / "qml" / "pages" / "TerminalPage.qml").read_text(encoding="utf-8")
+    terminal_service = (SHELL / "src" / "common" / "TerminalService.cpp").read_text(encoding="utf-8")
+    app_window = (SHELL / "qml" / "windows" / "AppWindow.qml").read_text(encoding="utf-8")
+    external_chrome = (SHELL / "qml" / "components" / "WindowChrome.qml").read_text(encoding="utf-8")
+    if "forkpty" not in terminal_service or "sendInput" not in terminal:
+        fail("Terminal must use an interactive PTY and forward user input")
+    if "echoMode: terminalService.inputEchoEnabled ? TextInput.Normal : TextInput.Password" not in terminal:
+        fail("Terminal must mask input while the PTY has echo disabled")
+    if "enabled: root.active" not in app_window or "onPressed: root.activated()" not in app_window:
+        fail("Inactive app windows must not accept content input and clicks must activate the top window")
+    if "dragStartX + translation.x" not in external_chrome:
+        fail("External window dragging must apply translation from a fixed drag origin")
+
     # Verify Compositor loads QtWayland.Compositor and main.cpp loads its QRC URL.
     comp_text = (SHELL / "qml" / "Compositor.qml").read_text(encoding="utf-8")
-    if "WaylandCompositor" not in comp_text or "XdgShell" not in comp_text:
+    if "WaylandCompositor" not in comp_text or "XdgShell" not in comp_text or "WaylandSeat" not in comp_text:
         fail("Compositor.qml must define WaylandCompositor and XdgShell")
     main_text = (SHELL / "src" / "main.cpp").read_text(encoding="utf-8")
     if "qrc:/qt/qml/LunaOS/qml/Compositor.qml" not in main_text:
