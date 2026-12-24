@@ -270,7 +270,8 @@ jobs:
             > "$ISOROOT/casper/szh-initrd.gz"
           sudo cp "$SZH_KERNEL" "$ISOROOT/casper/szh-bzImage"
           gzip -t "$ISOROOT/casper/szh-initrd.gz"
-          gzip -cd "$ISOROOT/casper/szh-initrd.gz" | cpio --quiet -t | grep -E '(^|/)init          echo "Integrated szh kernel and rootfs:"
+          gzip -cd "$ISOROOT/casper/szh-initrd.gz" | cpio --quiet -t | grep -E '(^|/)init$'
+          echo "szh initramfs archive verified"
           ls -lh "$ISOROOT/casper/szh-bzImage" "$ISOROOT/casper/szh-initrd.gz"
 
           # Copy kernel and initrd into ISO root before unmounting
