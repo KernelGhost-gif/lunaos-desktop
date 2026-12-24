@@ -44,8 +44,19 @@ Item {
         }
     }
     function closeWindow() { closeAnimation.start() }
+    function focusContent() {
+        if (contentLoader.item && contentLoader.item.hasOwnProperty("focusTerminal")) {
+            contentLoader.item.focusTerminal()
+        }
+    }
 
     Component.onCompleted: openAnimation.start()
+    onActiveChanged: {
+        if (contentLoader.item && contentLoader.item.hasOwnProperty("windowActive")) {
+            contentLoader.item.windowActive = root.active
+        }
+        if (root.active) Qt.callLater(focusContent)
+    }
 
     // Soft multi-layer ambient elevation shadow
     WindowShadow {
@@ -63,6 +74,14 @@ Item {
         border.color: root.active ? Theme.borderStrong : Theme.border
         border.width: 1
         clip: true
+
+        // Catch empty-area clicks so a covered window cannot receive input.
+        MouseArea {
+            anchors.fill: parent
+            z: 0
+            acceptedButtons: Qt.AllButtons
+            onPressed: root.activated()
+        }
 
         // Subtle inner top specular reflection
         Rectangle {
@@ -137,6 +156,8 @@ Item {
 
         Loader {
             id: contentLoader
+            z: 1
+            enabled: root.active
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: titleBar.bottom
@@ -145,6 +166,9 @@ Item {
             onLoaded: {
                 if (item && item.hasOwnProperty("desktop")) {
                     item.desktop = root.desktopController
+                }
+                if (item && item.hasOwnProperty("windowActive")) {
+                    item.windowActive = root.active
                 }
             }
         }
