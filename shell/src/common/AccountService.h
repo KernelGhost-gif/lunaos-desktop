@@ -6,6 +6,8 @@
 #pragma once
 
 #include <QObject>
+
+class QJsonObject;
 #include <QTimer>
 #include <QVariantList>
 #include <QVector>
