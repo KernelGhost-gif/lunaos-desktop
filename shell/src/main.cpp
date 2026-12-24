@@ -128,7 +128,8 @@ int main(int argc, char **argv)
         || parser.isSet(previewWindowsOption)
         || parser.isSet(previewCcOption)
         || parser.isSet(previewSpotlightOption)
-        || parser.isSet(previewAppsOption);
+        || parser.isSet(previewAppsOption)
+        || parser.isSet(previewAppOption);
     if (!showLogin && anyDesktopPreview) {
         accounts.setPreviewBypass(true);
     }
