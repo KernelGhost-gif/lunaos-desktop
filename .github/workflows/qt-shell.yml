@@ -109,6 +109,16 @@ jobs:
             ./shell/build/lunaos-desktop --socket-name "lunaos-ci-4-$$" \
             --wallpaper 0 --palette 0 --preview-apps \
             --screenshot "$PWD/screenshots/lunaos-apps.png" --screenshot-delay 5000
+          # Control Center and bottom-dock layout.
+          xvfb-run -a -s "-screen 0 1440x900x24" \\
+            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-cc-$" \\
+            --wallpaper 0 --palette 0 --preview-cc \\
+            --screenshot "$PWD/screenshots/lunaos-control-center.png" --screenshot-delay 3600
+          xvfb-run -a -s "-screen 0 1440x900x24" \\
+            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-dock-$" \\
+            --preview-desktop --preview-dock --wallpaper 0 --palette 0 \\
+            --screenshot "$PWD/screenshots/lunaos-dock.png" --screenshot-delay 3600
+
           # Exercise every built-in page through the same desktop window manager.
           for app in files privacy notes music photos settings terminal; do
             xvfb-run -a -s "-screen 0 1440x900x24" \\
