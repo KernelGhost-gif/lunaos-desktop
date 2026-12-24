@@ -276,11 +276,22 @@ bool AccountService::runAccountHelper(const QJsonObject &request, QString *error
     }
 
     QByteArray payload = QJsonDocument(request).toJson(QJsonDocument::Compact);
-    const qint64 written = process.write(payload);
+    qint64 offset = 0;
+    while (offset < payload.size()) {
+        const qint64 written = process.write(payload.constData() + offset, payload.size() - offset);
+        if (written <= 0) {
+            OPENSSL_cleanse(payload.data(), static_cast<size_t>(payload.size()));
+            process.kill();
+            process.waitForFinished(1000);
+            if (errorMessage) *errorMessage = QStringLiteral("Could not send the Linux account request.");
+            return false;
+        }
+        offset += written;
+    }
     OPENSSL_cleanse(payload.data(), static_cast<size_t>(payload.size()));
     process.closeWriteChannel();
 
-    if (written < 0 || !process.waitForFinished(15000)) {
+    if (!process.waitForFinished(15000)) {
         process.kill();
         process.waitForFinished(1000);
         if (errorMessage) *errorMessage = QStringLiteral("Linux account helper timed out.");
@@ -295,7 +306,7 @@ bool AccountService::runAccountHelper(const QJsonObject &request, QString *error
         : QString();
 
     if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0
-        || (response.isObject() && !response.object().value(QStringLiteral("ok")).toBool())) {
+        || !response.isObject() || !response.object().value(QStringLiteral("ok")).toBool()) {
         if (errorMessage) {
             *errorMessage = !helperError.isEmpty() ? helperError
                 : (!standardError.isEmpty() ? QString::fromLocal8Bit(standardError)
