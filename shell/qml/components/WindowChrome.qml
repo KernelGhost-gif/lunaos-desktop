@@ -90,9 +90,11 @@ Item {
                 }
                 onTranslationChanged: {
                     if (active) {
+                        const maxX = root.parent ? Math.max(0, root.parent.width - root.width) : 2048
+                        const maxY = root.parent ? Math.max(0, root.parent.height - 48) : 1200
                         windows.moveWindow(root.windowIndex,
-                                           Math.round(root.dragStartX + translation.x),
-                                           Math.round(root.dragStartY + translation.y))
+                                           Math.round(Math.max(0, Math.min(maxX, root.dragStartX + translation.x))),
+                                           Math.round(Math.max(0, Math.min(maxY, root.dragStartY + translation.y))))
                     }
                 }
             }
