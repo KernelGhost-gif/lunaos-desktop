@@ -17,6 +17,8 @@ Item {
     property bool active: true
     property bool minimized: false
     property bool maximized: false
+    property real dragStartX: 0
+    property real dragStartY: 0
 
     x: maximized ? 0 : posX
     y: maximized ? 0 : posY
@@ -24,13 +26,10 @@ Item {
     height: maximized && parent ? parent.height : windowHeight
     visible: !minimized
 
-    Rectangle {
+    WindowShadow {
         anchors.fill: parent
-        anchors.margins: -12
-        radius: Theme.windowRadius + 12
-        color: Theme.shadow
-        opacity: root.active ? 0.55 : 0.25
-        z: -1
+        shadowRadius: Theme.windowRadius
+        intensity: root.active ? 0.95 : 0.48
     }
 
     Rectangle {
@@ -79,10 +78,18 @@ Item {
             DragHandler {
                 enabled: !root.maximized
                 target: null
-                onActiveChanged: if (active) windows.focusWindow(root.windowIndex)
+                onActiveChanged: {
+                    if (active) {
+                        root.dragStartX = root.posX
+                        root.dragStartY = root.posY
+                        windows.focusWindow(root.windowIndex)
+                    }
+                }
                 onTranslationChanged: {
                     if (active) {
-                        windows.moveWindow(root.windowIndex, root.posX + translation.x, root.posY + translation.y)
+                        windows.moveWindow(root.windowIndex,
+                                           Math.round(root.dragStartX + translation.x),
+                                           Math.round(root.dragStartY + translation.y))
                     }
                 }
             }
