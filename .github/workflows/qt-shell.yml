@@ -77,6 +77,9 @@ jobs:
           cmake -S shell -B shell/build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build shell/build --parallel
 
+      - name: Exercise interactive PTY terminal input and password echo
+        run: ./shell/build/terminal-service-smoke
+
       - name: Capture live Qt 6 compositor screenshots
         run: |
           export XDG_RUNTIME_DIR="$(mktemp -d)"
