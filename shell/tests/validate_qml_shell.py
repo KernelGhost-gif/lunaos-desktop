@@ -99,6 +99,8 @@ def main() -> None:
         fail("Terminal must mask input while the PTY has echo disabled")
     if "enabled: root.active" not in app_window or "onPressed: root.activated()" not in app_window:
         fail("Inactive app windows must not accept content input and clicks must activate the top window")
+    if "opacity: 1" not in app_window or "property: \"opacity\"; to: 1" in app_window:
+        fail("Application windows must be opaque during updates and activation")
     if "dragStartX + translation.x" not in external_chrome:
         fail("External window dragging must apply translation from a fixed drag origin")
     window_model = (SHELL / "src" / "common" / "WindowModel.cpp").read_text(encoding="utf-8")
@@ -114,7 +116,9 @@ def main() -> None:
     # Verify Compositor loads QtWayland.Compositor and main.cpp loads its QRC URL.
     comp_text = (SHELL / "qml" / "Compositor.qml").read_text(encoding="utf-8")
     if "WaylandCompositor" not in comp_text or "XdgShell" not in comp_text or "defaultSeat" not in comp_text:
-        fail("Compositor.qml must define WaylandCompositor and XdgShell")
+        fail("Compositor.qml must define WaylandCompositor, XdgShell and use its default seat")
+    if "window: Window {" not in comp_text or "sizeFollowsWindow: true" not in comp_text:
+        fail("WaylandOutput must be explicitly attached to the compositor QQuickWindow")
     main_text = (SHELL / "src" / "main.cpp").read_text(encoding="utf-8")
     if "qrc:/qt/qml/LunaOS/qml/Compositor.qml" not in main_text:
         fail("main.cpp must load qrc:/qt/qml/LunaOS/qml/Compositor.qml")
