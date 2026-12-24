@@ -10,8 +10,13 @@ WaylandCompositor {
     id: compositor
     socketName: waylandSocketName
 
-    // Expose keyboard, pointer and touch input to connected Wayland clients.
-    WaylandSeat { }
+    // WaylandCompositor owns its defaultSeat; use that compositor-managed seat
+    // instead of trying to instantiate the uncreatable WaylandSeat wrapper.
+    Component.onCompleted: {
+        if (!compositor.defaultSeat) {
+            console.error("LunaOS compositor has no default Wayland seat")
+        }
+    }
 
     XdgShell {
         onToplevelCreated: (xdgToplevel, xdgSurface) => {
