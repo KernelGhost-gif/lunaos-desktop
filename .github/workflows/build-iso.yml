@@ -263,6 +263,13 @@ jobs:
           mkdir -p "$WORKDIR/szh-initrd/dev" "$WORKDIR/szh-initrd/proc" \
             "$WORKDIR/szh-initrd/sys" "$WORKDIR/szh-initrd/run" "$WORKDIR/szh-initrd/tmp"
           sudo cp -a "$SZH_FS/." "$WORKDIR/szh-initrd/"
+          sudo tee "$WORKDIR/szh-initrd/etc/init.d/rcS" >/dev/null <<'RC'
+          #!/bin/sh
+          mkdir -p /dev /proc /sys
+          mount -t proc proc /proc 2>/dev/null || true
+          mount -t sysfs sysfs /sys 2>/dev/null || true
+          mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+          RC
           # Provide console nodes before init runs; rcS mounts devtmpfs over /dev afterwards.
           sudo mknod -m 0600 "$WORKDIR/szh-initrd/dev/console" c 5 1
           sudo mknod -m 0666 "$WORKDIR/szh-initrd/dev/null" c 1 3
