@@ -6,14 +6,20 @@ import LunaOS
 
 Item {
     id: root
-    property string selectedUsername: accounts.accounts.length > 0 ? accounts.accounts[0].username : ""
+    property string selectedUsername: accounts.activeUsername === "luna" && accounts.primaryUsername.length > 0
+        ? accounts.primaryUsername
+        : (accounts.activeUsername.length > 0 ? accounts.activeUsername
+           : (accounts.accounts.length > 0 ? accounts.accounts[0].username : ""))
     property bool showPassword: false
 
     // Keep selected user synced when accounts list loads/changes
     Connections {
         target: accounts
         function onAccountsChanged() {
-            if (accounts.accounts.length > 0 && root.selectedUsername.length === 0) {
+            if (accounts.activeUsername.length > 0) {
+                root.selectedUsername = accounts.activeUsername === "luna" && accounts.primaryUsername.length > 0
+                    ? accounts.primaryUsername : accounts.activeUsername
+            } else if (accounts.accounts.length > 0 && root.selectedUsername.length === 0) {
                 root.selectedUsername = accounts.accounts[0].username
             }
         }
