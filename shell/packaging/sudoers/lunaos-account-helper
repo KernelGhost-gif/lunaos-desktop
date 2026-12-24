@@ -1,0 +1,3 @@
+# The helper accepts a strictly validated JSON request on stdin and never accepts shell arguments.
+luna ALL=(root) NOPASSWD: /usr/local/libexec/lunaos-account-helper
+%lunaos-admin ALL=(root) NOPASSWD: /usr/local/libexec/lunaos-account-helper
