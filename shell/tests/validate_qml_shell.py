@@ -101,6 +101,17 @@ def main() -> None:
         fail("Inactive app windows must not accept content input and clicks must activate the top window")
     if "dragStartX + translation.x" not in external_chrome:
         fail("External window dragging must apply translation from a fixed drag origin")
+    window_model = (SHELL / "src" / "common" / "WindowModel.cpp").read_text(encoding="utf-8")
+    if "resizeWindow" not in window_model or "windows.resizeWindow" not in external_chrome:
+        fail("External Wayland windows must support resize operations")
+    if "defaultSeat" not in comp_text:
+        fail("Compositor must use the WaylandCompositor-managed default seat")
+    account_helper = (SHELL / "packaging" / "scripts" / "lunaos-account-helper").read_text(encoding="utf-8")
+    account_service = (SHELL / "src" / "common" / "AccountService.cpp").read_text(encoding="utf-8")
+    if "useradd" not in account_helper or "getpwnam" not in account_service or "pam_authenticate" not in account_service:
+        fail("Linux accounts must use system users and PAM rather than a shell-only account database")
+    if "accounts.json" in account_service:
+        fail("Shell-local accounts.json storage must not be used")
 
     # Verify Compositor loads QtWayland.Compositor and main.cpp loads its QRC URL.
     comp_text = (SHELL / "qml" / "Compositor.qml").read_text(encoding="utf-8")
