@@ -281,6 +281,10 @@ jobs:
           }
           EOF
 
+          if [[ ! "$ISO_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then
+            echo "Invalid ISO name: use 1-64 safe filename characters." >&2
+            exit 2
+          fi
           ISO_FILE="${ISO_NAME}.iso"
           echo "Building $ISO_FILE ..."
           sudo grub-mkrescue -o "$PWD/$ISO_FILE" "$ISOROOT" -- -volid "LUNAOS_LIVE"
