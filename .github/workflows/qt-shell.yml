@@ -35,8 +35,10 @@ jobs:
           git fetch --no-tags origin "$REF"
           git checkout --detach "$EVENT_SHA"
 
-      - name: Static QML shell validation
-        run: python3 shell/tests/validate_qml_shell.py
+      - name: Static QML shell and account-helper validation
+        run: |
+          python3 shell/tests/validate_qml_shell.py
+          python3 -m py_compile shell/packaging/scripts/lunaos-account-helper
 
       - name: Install Qt 6 Wayland, OpenSSL, and screenshot dependencies
         run: |
