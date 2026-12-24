@@ -104,7 +104,7 @@ def main() -> None:
 
     # Verify Compositor loads QtWayland.Compositor and main.cpp loads its QRC URL.
     comp_text = (SHELL / "qml" / "Compositor.qml").read_text(encoding="utf-8")
-    if "WaylandCompositor" not in comp_text or "XdgShell" not in comp_text or "WaylandSeat" not in comp_text:
+    if "WaylandCompositor" not in comp_text or "XdgShell" not in comp_text or "defaultSeat" not in comp_text:
         fail("Compositor.qml must define WaylandCompositor and XdgShell")
     main_text = (SHELL / "src" / "main.cpp").read_text(encoding="utf-8")
     if "qrc:/qt/qml/LunaOS/qml/Compositor.qml" not in main_text:
