@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <QCommandLineParser>
+#include <QProcess>
 #include <QDir>
 #include <QFile>
 #include <QFileDevice>
@@ -73,6 +74,9 @@ int main(int argc, char **argv)
         QStringLiteral("preview-app"),
         QStringLiteral("Open one named internal app for visual QA."),
         QStringLiteral("app-id"));
+    const QCommandLineOption waylandClientSmokeOption(
+        QStringLiteral("wayland-client-smoke"),
+        QStringLiteral("Launch foot and verify an external Wayland toplevel connects."));
     const QCommandLineOption previewDockOption(
         QStringLiteral("preview-dock"),
         QStringLiteral("Use the bottom-dock desktop layout for visual QA."));
@@ -102,6 +106,7 @@ int main(int argc, char **argv)
     parser.addOption(previewSpotlightOption);
     parser.addOption(previewAppsOption);
     parser.addOption(previewAppOption);
+    parser.addOption(waylandClientSmokeOption);
     parser.addOption(previewDockOption);
     parser.addOption(previewLoginOption);
     parser.addOption(previewWallpaperOption);
@@ -177,6 +182,25 @@ int main(int argc, char **argv)
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/LunaOS/qml/Compositor.qml")));
     if (engine.rootObjects().isEmpty()) {
         return -1;
+    }
+
+    if (parser.isSet(waylandClientSmokeOption)) {
+        QTimer::singleShot(700, &app, [&app] {
+            if (!QProcess::startDetached(QStringLiteral("/usr/bin/foot"),
+                                         { QStringLiteral("--title"), QStringLiteral("LunaOS Wayland smoke") })) {
+                qCritical("Could not launch the foot Wayland smoke client");
+                app.exit(2);
+            }
+        });
+        QTimer::singleShot(6000, &app, [&app, &windows] {
+            if (windows.rowCount() > 0) {
+                qInfo("LunaOS Wayland client smoke: PASS");
+                app.exit(0);
+            } else {
+                qCritical("LunaOS Wayland client did not create a toplevel");
+                app.exit(1);
+            }
+        });
     }
 
     if (parser.isSet(screenshotOption)) {
