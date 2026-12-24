@@ -10,6 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 WaylandCompositor)
 find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+find_library(PAM_LIBRARY pam REQUIRED)
 if(UNIX AND NOT APPLE)
     find_library(LIBUTIL util REQUIRED)
 endif()
@@ -102,6 +103,7 @@ target_link_libraries(lunaos-desktop PRIVATE
     Qt6::QuickControls2
     Qt6::WaylandCompositor
     OpenSSL::Crypto
+    ${PAM_LIBRARY}
 )
 if(UNIX AND NOT APPLE)
     target_link_libraries(lunaos-desktop PRIVATE ${LIBUTIL})
