@@ -308,7 +308,7 @@ RowLayout {
 
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap
-                    text: "Security: local shell accounts use OpenSSL PBKDF2-HMAC-SHA256 (310,000 rounds), 16-byte CSPRNG salts, constant-time compare, exponential lockout, and 0600 file permissions. Full-disk encryption & PAM belong to the base OS."
+                    text: "Accounts are real Linux users with individual home directories. Password checks use PAM and system password hashes; account creation is delegated to a restricted privileged helper."
                     color: Theme.textDim; font.pixelSize: 11
                 }
             }
