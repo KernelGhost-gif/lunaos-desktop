@@ -38,7 +38,8 @@ Item {
             ctx.shadowBlur = 24
             ctx.shadowOffsetX = 0
             ctx.shadowOffsetY = 7
-            ctx.fillStyle = "rgba(0, 0, 0, 0.01)"
+            // The solid source shape sits behind the opaque window; only its blur is visible.
+            ctx.fillStyle = "rgba(0, 0, 0, 1)"
             drawRoundedRect(ctx, 32, 32, Math.max(0, width - 64), Math.max(0, height - 64), root.shadowRadius)
             ctx.fill()
             ctx.restore()
