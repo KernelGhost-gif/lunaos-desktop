@@ -69,6 +69,10 @@ int main(int argc, char **argv)
     const QCommandLineOption previewAppsOption(
         QStringLiteral("preview-apps"),
         QStringLiteral("Open App Store window for visual QA."));
+    const QCommandLineOption previewAppOption(
+        QStringLiteral("preview-app"),
+        QStringLiteral("Open one named internal app for visual QA."),
+        QStringLiteral("app-id"));
     const QCommandLineOption previewLoginOption(
         QStringLiteral("preview-login"),
         QStringLiteral("Show the secure login/setup screen for visual QA."));
@@ -94,6 +98,7 @@ int main(int argc, char **argv)
     parser.addOption(previewCcOption);
     parser.addOption(previewSpotlightOption);
     parser.addOption(previewAppsOption);
+    parser.addOption(previewAppOption);
     parser.addOption(previewLoginOption);
     parser.addOption(previewWallpaperOption);
     parser.addOption(previewPaletteOption);
@@ -157,6 +162,7 @@ int main(int argc, char **argv)
     engine.rootContext()->setContextProperty(QStringLiteral("previewOpenCc"), parser.isSet(previewCcOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewOpenSpotlight"), parser.isSet(previewSpotlightOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewOpenApps"), parser.isSet(previewAppsOption));
+    engine.rootContext()->setContextProperty(QStringLiteral("previewAppId"), parser.value(previewAppOption));
     engine.rootContext()->setContextProperty(QStringLiteral("previewHideWidgets"), parser.isSet(hideWidgetsOption));
 
     engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
