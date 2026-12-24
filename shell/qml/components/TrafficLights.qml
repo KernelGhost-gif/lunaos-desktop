@@ -38,7 +38,7 @@ Item {
                 opacity: groupHover.hovered ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.motionFast } }
             }
-            TapHandler { onTapped: root.closeClicked() }
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onClicked: root.closeClicked() }
         }
 
         // Minimize
@@ -58,7 +58,7 @@ Item {
                 opacity: groupHover.hovered ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.motionFast } }
             }
-            TapHandler { onTapped: root.minimizeClicked() }
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onClicked: root.minimizeClicked() }
         }
 
         // Zoom / Maximize
@@ -78,7 +78,7 @@ Item {
                 opacity: groupHover.hovered ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.motionFast } }
             }
-            TapHandler { onTapped: root.zoomClicked() }
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onClicked: root.zoomClicked() }
         }
     }
 }
