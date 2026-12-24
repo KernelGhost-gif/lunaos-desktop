@@ -336,10 +336,11 @@ bool AccountService::authenticatePam(const QString &username, const QString &pas
 
 int AccountService::remainingLockoutFor(const QString &username) const
 {
-    if (normalizeUsername(username) != m_selectedLoginUsername) {
+    const auto it = m_loginLockouts.constFind(normalizeUsername(username));
+    if (it == m_loginLockouts.constEnd()) {
         return 0;
     }
-    const qint64 remaining = m_lockedUntilMs - QDateTime::currentMSecsSinceEpoch();
+    const qint64 remaining = it->lockedUntilMs - QDateTime::currentMSecsSinceEpoch();
     return remaining > 0 ? static_cast<int>((remaining + 999) / 1000) : 0;
 }
 
@@ -550,12 +551,13 @@ bool AccountService::login(const QString &username, const QString &password)
         setError(QStringLiteral("Too many attempts. Try again in %1s.").arg(remainingLockoutFor(user)));
         return false;
     }
+    LoginLockout &lockout = m_loginLockouts[user];
     if (!authenticatePam(user, password)) {
-        ++m_failedAttempts;
-        if (m_failedAttempts >= kMaxFreeAttempts) {
-            const int exponent = qMin(m_failedAttempts - kMaxFreeAttempts, 5);
+        ++lockout.failedAttempts;
+        if (lockout.failedAttempts >= kMaxFreeAttempts) {
+            const int exponent = qMin(lockout.failedAttempts - kMaxFreeAttempts, 5);
             const qint64 delay = kBaseLockoutMs * (qint64(1) << exponent);
-            m_lockedUntilMs = QDateTime::currentMSecsSinceEpoch() + delay;
+            lockout.lockedUntilMs = QDateTime::currentMSecsSinceEpoch() + delay;
             updateLockoutTimer();
             setError(QStringLiteral("Too many attempts. Locked for %1s.").arg(delay / 1000));
         } else {
@@ -564,8 +566,8 @@ bool AccountService::login(const QString &username, const QString &password)
         return false;
     }
 
-    m_failedAttempts = 0;
-    m_lockedUntilMs = 0;
+    lockout.failedAttempts = 0;
+    lockout.lockedUntilMs = 0;
     if (user != m_activeUsername) {
         const bool firstSessionSwitch = m_activeUsername == QStringLiteral("luna")
             && user == primaryUsername();
