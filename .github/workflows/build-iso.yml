@@ -268,7 +268,7 @@ jobs:
           sudo mknod -m 0666 "$WORKDIR/szh-initrd/dev/null" c 1 3
           # Git tracks the szh rootfs binaries as mode 100644; restore their executable bits.
           sudo find "$WORKDIR/szh-initrd/bin" "$WORKDIR/szh-initrd/sbin" -type f -exec chmod 0755 {} +
-          sudo chmod 0755 "$WORKDIR/szh-initrd/init" "$WORKDIR/szh-initrd/lib/ld-musl-x86_64.so.1"
+          sudo chmod 0755 "$WORKDIR/szh-initrd/init" "$WORKDIR/szh-initrd/lib/ld-musl-x86_64.so.1" "$WORKDIR/szh-initrd/etc/init.d/rcS"
           sudo chown -R root:root "$WORKDIR/szh-initrd"
           (cd "$WORKDIR/szh-initrd" && sudo find . -print0 | sudo cpio --null --create --format=newc --owner=0:0 | gzip -1) \
             > "$ISOROOT/casper/szh-initrd.gz"
