@@ -281,11 +281,13 @@ jobs:
           }
           EOF
 
-          ISO_FILE="${{ inputs.iso_name || 'lunaos-desktop-live-amd64' }}.iso"
+          ISO_FILE="${ISO_NAME}.iso"
           echo "Building $ISO_FILE ..."
           sudo grub-mkrescue -o "$PWD/$ISO_FILE" "$ISOROOT" -- -volid "LUNAOS_LIVE"
           ls -lh "$PWD/$ISO_FILE"
           echo "ISO_FILE=$ISO_FILE" >> "$GITHUB_ENV"
+        env:
+          ISO_NAME: ${{ inputs.iso_name || 'lunaos-desktop-live-amd64' }}
 
       - name: Generate ISO checksum and build provenance
         shell: bash
@@ -294,13 +296,15 @@ jobs:
         run: |
           set -Eeuo pipefail
           sha256sum "$ISO_FILE" > "$ISO_FILE.sha256"
-          {
-            printf 'repository=%s\\n' "$GITHUB_REPOSITORY"
-            printf 'branch=%s\\n' "$GITHUB_REF_NAME"
-            printf 'commit=%s\\n' "$GITHUB_SHA"
-            printf 'workflow_run=%s\\n' "$GITHUB_RUN_ID"
-            printf 'iso=%s\\n' "$ISO_FILE"
-          } > BUILD-INFO.txt
+          SOURCE_BASE_SHA="$(git rev-parse HEAD^)"
+          cat > BUILD-INFO.txt <<EOF
+          repository=$GITHUB_REPOSITORY
+          branch=$GITHUB_REF_NAME
+          commit=$GITHUB_SHA
+          source_base_commit=$SOURCE_BASE_SHA
+          workflow_run=$GITHUB_RUN_ID
+          iso=$ISO_FILE
+          EOF
 
       - name: Upload bootable ISO artifact
         uses: actions/upload-artifact@v4
