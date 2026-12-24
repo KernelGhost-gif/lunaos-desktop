@@ -270,7 +270,74 @@ jobs:
             > "$ISOROOT/casper/szh-initrd.gz"
           sudo cp "$SZH_KERNEL" "$ISOROOT/casper/szh-bzImage"
           gzip -t "$ISOROOT/casper/szh-initrd.gz"
-          gzip -cd "$ISOROOT/casper/szh-initrd.gz" | cpio --quiet -t | grep -Fx "./init"
+          gzip -cd "$ISOROOT/casper/szh-initrd.gz" | cpio --quiet -t | grep -E '(^|/)init
+          echo "Integrated szh kernel and rootfs:"
+          ls -lh "$ISOROOT/casper/szh-bzImage" "$ISOROOT/casper/szh-initrd.gz"
+
+          # Copy kernel and initrd into ISO root before unmounting
+          VMLINUZ=$(ls "$CHROOT"/boot/vmlinuz-* | sort -V | tail -n 1)
+          INITRD=$(ls "$CHROOT"/boot/initrd.img-* | sort -V | tail -n 1)
+          sudo cp "$VMLINUZ" "$ISOROOT/casper/vmlinuz"
+          sudo cp "$INITRD" "$ISOROOT/casper/initrd"
+
+          cleanup_mounts
+          trap - EXIT
+
+          echo "::group::Pack filesystem.squashfs"
+          sudo mksquashfs "$CHROOT" "$ISOROOT/casper/filesystem.squashfs" -comp zstd -Xcompression-level 10 -noappend
+          printf "%s\n" "$(sudo du -sx --block-size=1 "$CHROOT" | cut -f1)" | sudo tee "$ISOROOT/casper/filesystem.size" >/dev/null
+          echo "::endgroup::"
+
+          # GRUB configuration (hybrid BIOS + UEFI)
+          sudo tee "$ISOROOT/boot/grub/grub.cfg" >/dev/null <<'EOF'
+          set default=0
+          set timeout=5
+
+          menuentry "LunaOS Desktop (Live)" {
+            linux /casper/vmlinuz boot=casper quiet splash ---
+            initrd /casper/initrd
+          }
+
+          menuentry "LunaOS Sway (Tiling Wayland)" {
+            linux /casper/vmlinuz boot=casper lunaos.session=sway quiet ---
+            initrd /casper/initrd
+          }
+
+          menuentry "LunaOS Sway (Safe Graphics / QEMU noapic)" {
+            linux /casper/vmlinuz boot=casper lunaos.session=sway nomodeset noapic ---
+            initrd /casper/initrd
+          }
+
+          menuentry "LunaOS Desktop (Safe Graphics / QEMU noapic)" {
+            linux /casper/vmlinuz boot=casper nomodeset noapic ---
+            initrd /casper/initrd
+          }
+
+          menuentry "LunaOS szh (Toybox Linux)" {
+            linux /casper/szh-bzImage rdinit=/init console=tty0 rw
+            initrd /casper/szh-initrd.gz
+          }
+
+          menuentry "LunaOS Desktop (Verbose Console)" {
+            linux /casper/vmlinuz boot=casper ---
+            initrd /casper/initrd
+          }
+          EOF
+
+          ISO_FILE="${{ inputs.iso_name || 'lunaos-desktop-live-amd64' }}.iso"
+          echo "Building $ISO_FILE ..."
+          sudo grub-mkrescue -o "$PWD/$ISO_FILE" "$ISOROOT" -- -volid "LUNAOS_LIVE"
+          ls -lh "$PWD/$ISO_FILE"
+          echo "ISO_FILE=$ISO_FILE" >> "$GITHUB_ENV"
+
+      - name: Upload bootable ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunaos-desktop-iso
+          path: ${{ env.ISO_FILE }}
+          retention-days: 14
+          if-no-files-found: error
+
           echo "Integrated szh kernel and rootfs:"
           ls -lh "$ISOROOT/casper/szh-bzImage" "$ISOROOT/casper/szh-initrd.gz"
 
