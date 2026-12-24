@@ -261,11 +261,16 @@ jobs:
           mkdir -p "$WORKDIR/szh-initrd/dev" "$WORKDIR/szh-initrd/proc" \
             "$WORKDIR/szh-initrd/sys" "$WORKDIR/szh-initrd/run" "$WORKDIR/szh-initrd/tmp"
           sudo cp -a "$SZH_FS/." "$WORKDIR/szh-initrd/"
+          # Provide console nodes before init runs; rcS mounts devtmpfs over /dev afterwards.
+          sudo mknod -m 0600 "$WORKDIR/szh-initrd/dev/console" c 5 1
+          sudo mknod -m 0666 "$WORKDIR/szh-initrd/dev/null" c 1 3
           sudo chmod 0755 "$WORKDIR/szh-initrd/init" "$WORKDIR/szh-initrd/bin/sh"
           sudo chown -R root:root "$WORKDIR/szh-initrd"
           (cd "$WORKDIR/szh-initrd" && sudo find . -print0 | sudo cpio --null --create --format=newc --owner=0:0 | gzip -1) \
             > "$ISOROOT/casper/szh-initrd.gz"
           sudo cp "$SZH_KERNEL" "$ISOROOT/casper/szh-bzImage"
+          gzip -t "$ISOROOT/casper/szh-initrd.gz"
+          gzip -cd "$ISOROOT/casper/szh-initrd.gz" | cpio --quiet -t | grep -Fx "./init"
           echo "Integrated szh kernel and rootfs:"
           ls -lh "$ISOROOT/casper/szh-bzImage" "$ISOROOT/casper/szh-initrd.gz"
 
