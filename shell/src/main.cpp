@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <QCommandLineParser>
+#include <QDir>
+#include <QFile>
+#include <QFileDevice>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -94,6 +97,19 @@ int main(int argc, char **argv)
     parser.addOption(previewPaletteOption);
     parser.addOption(hideWidgetsOption);
     parser.process(app);
+
+    // Publish the compositor socket to child applications. Without these values,
+    // launched .desktop entries default to wayland-0 and cannot reach lunaos-0.
+    QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    if (runtimeDir.isEmpty()) {
+        runtimeDir = QDir::temp().filePath(QStringLiteral("runtime-%1").arg(::getuid()));
+        QDir().mkpath(runtimeDir);
+        QFile::setPermissions(runtimeDir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+        qputenv("XDG_RUNTIME_DIR", runtimeDir.toLocal8Bit());
+    }
+    qputenv("WAYLAND_DISPLAY", parser.value(socketOption).toLocal8Bit());
+    qputenv("XDG_SESSION_TYPE", "wayland");
+    qputenv("XDG_CURRENT_DESKTOP", "LunaOS");
 
     LunaState luna;
     luna.setWallpaperIndex(parser.value(previewWallpaperOption).toInt());
