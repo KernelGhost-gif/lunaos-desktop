@@ -118,7 +118,8 @@ jobs:
             qml6-module-qtqml-workerscript qml6-module-qtwayland-compositor \
             libegl1 libgl1 libgl1-mesa-dri libgbm1 libgles2 libdrm2 libxkbcommon0 \
             libinput10 libmtdev1t64 libfontconfig1 libfreetype6 libdbus-1-3 \
-            xserver-xorg-core xserver-xorg-legacy xserver-xorg-input-all xserver-xorg-video-fbdev xserver-xorg-video-vesa xinit xauth \
+            xserver-xorg-core xserver-xorg-legacy xserver-xorg-input-all xserver-xorg-video-fbdev xserver-xorg-video-vesa xinit xauth x11-xserver-utils \
+            xdg-utils xdg-user-dirs thunar \
             fonts-inter fonts-jetbrains-mono fonts-dejavu-core \
             sway swaybg swaylock swayidle foot wofi wl-clipboard grim slurp xwayland seatd \
             flatpak
@@ -137,6 +138,8 @@ jobs:
               useradd -m -s /bin/bash luna
             fi
             passwd -d luna || true
+            mkdir -p /home/luna/Desktop /home/luna/Documents /home/luna/Downloads /home/luna/Pictures
+            chown -R luna:luna /home/luna
           fi
 
           # Enable NetworkManager and clean locale
@@ -204,6 +207,8 @@ jobs:
 
           cat > "$HOME/.xinitrc" <<'XEOF'
           #!/bin/sh
+          xsetroot -cursor_name left_ptr 2>/dev/null || true
+          xrandr -s 1440x900 2>/dev/null || xrandr -s 1280x800 2>/dev/null || true
           export QT_QPA_PLATFORM=xcb
           export LIBGL_ALWAYS_SOFTWARE=1
           export QT_QUICK_CONTROLS_STYLE=Basic

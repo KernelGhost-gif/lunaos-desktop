@@ -198,12 +198,9 @@ Item {
                 Rectangle {
                     anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                     anchors.margins: 2
-                    height: 30
-                    radius: 32
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: Theme.withAlpha("#FFFFFF", 0.14) }
-                        GradientStop { position: 1.0; color: "#00FFFFFF" }
-                    }
+                    height: 1
+                    radius: 1
+                    color: Theme.withAlpha("#FFFFFF", 0.14)
                 }
 
                 RowLayout {
@@ -302,12 +299,9 @@ Item {
                 Rectangle {
                     anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                     anchors.margins: 2
-                    height: 26
-                    radius: 26
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: Theme.withAlpha("#FFFFFF", 0.09) }
-                        GradientStop { position: 1.0; color: "#00FFFFFF" }
-                    }
+                    height: 1
+                    radius: 1
+                    color: Theme.withAlpha("#FFFFFF", 0.10)
                 }
 
                 Column {
@@ -375,8 +369,8 @@ Item {
         }
     }
 
-    Shortcut { sequence: "Ctrl+1"; enabled: root.opened; onActivated: root.openMode("apps") }
-    Shortcut { sequence: "Ctrl+2"; enabled: root.opened; onActivated: root.openMode("files") }
-    Shortcut { sequence: "Ctrl+3"; enabled: root.opened; onActivated: root.openMode("actions") }
-    Shortcut { sequence: "Ctrl+4"; enabled: root.opened; onActivated: root.openMode("clipboard") }
+    Shortcut { sequence: "Ctrl+1"; context: Qt.ApplicationShortcut; enabled: root.opened; onActivated: root.openMode("apps") }
+    Shortcut { sequence: "Ctrl+2"; context: Qt.ApplicationShortcut; enabled: root.opened; onActivated: root.openMode("files") }
+    Shortcut { sequence: "Ctrl+3"; context: Qt.ApplicationShortcut; enabled: root.opened; onActivated: root.openMode("actions") }
+    Shortcut { sequence: "Ctrl+4"; context: Qt.ApplicationShortcut; enabled: root.opened; onActivated: root.openMode("clipboard") }
 }

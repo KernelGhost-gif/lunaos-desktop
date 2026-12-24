@@ -30,10 +30,18 @@ WaylandCompositor {
         Window {
             id: rootWindow
             visible: true
-            width: Screen.width >= 1024 ? Screen.width : 1440
-            height: Screen.height >= 720 ? Screen.height : 900
+            visibility: Window.FullScreen
+            x: 0
+            y: 0
+            width: Screen.width > 0 ? Screen.width : 1280
+            height: Screen.height > 0 ? Screen.height : 800
             color: Theme.desktopBg
             flags: Qt.FramelessWindowHint | Qt.Window
+
+            HoverHandler {
+                target: null
+                cursorShape: Qt.ArrowCursor
+            }
 
             Binding { target: Theme; property: "darkMode"; value: luna.darkMode }
             Binding { target: Theme; property: "accentIndex"; value: luna.accentIndex }

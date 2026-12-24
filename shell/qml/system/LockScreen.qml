@@ -28,7 +28,8 @@ Item {
     // Gentle frosted dark veil so login card feels serene and legible
     Rectangle {
         anchors.fill: parent
-        color: Theme.withAlpha(Theme.desktopBg, 0.42)
+        color: Theme.withAlpha(Theme.desktopBg, 0.36)
+        HoverHandler { cursorShape: Qt.ArrowCursor }
     }
 
     // Top-center large calm clock & date
@@ -86,22 +87,13 @@ Item {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 10
                     Image {
-                        Layout.preferredWidth: 26
-                        Layout.preferredHeight: 26
+                        Layout.preferredWidth: 24
+                        Layout.preferredHeight: 24
                         source: "../assets/lunaos-mark.svg"
                         fillMode: Image.PreserveAspectFit
                         smooth: true
                     }
-                    Text { text: "Create Local Account"; color: Theme.text; font.family: Theme.uiFont; font.pixelSize: 17; font.weight: Font.Bold }
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
-                    text: "No default password exists. Passwords are stored salted with PBKDF2-HMAC-SHA256 (310,000 rounds)."
-                    color: Theme.textMuted
-                    font.pixelSize: 11
+                    Text { text: "Create Account"; color: Theme.text; font.family: Theme.uiFont; font.pixelSize: 17; font.weight: Font.Bold }
                 }
 
                 // Display Name
@@ -113,6 +105,9 @@ Item {
                         anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16
                         verticalAlignment: TextInput.AlignVCenter
                         color: Theme.text; font.pixelSize: 13
+                        KeyNavigation.tab: setupUser
+                        onAccepted: setupUser.forceActiveFocus()
+                        HoverHandler { cursorShape: Qt.IBeamCursor }
                         Text { anchors.verticalCenter: parent.verticalCenter; text: "Display name"; color: Theme.textDim; font.pixelSize: 13; visible: parent.text.length === 0 }
                     }
                 }
@@ -126,6 +121,9 @@ Item {
                         anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16
                         verticalAlignment: TextInput.AlignVCenter
                         color: Theme.text; font.pixelSize: 13; font.family: Theme.monoFont
+                        KeyNavigation.tab: setupPw
+                        onAccepted: setupPw.forceActiveFocus()
+                        HoverHandler { cursorShape: Qt.IBeamCursor }
                         Text { anchors.verticalCenter: parent.verticalCenter; text: "username"; color: Theme.textDim; font.pixelSize: 13; visible: parent.text.length === 0 }
                     }
                 }
@@ -140,6 +138,9 @@ Item {
                         verticalAlignment: TextInput.AlignVCenter
                         echoMode: TextInput.Password
                         color: Theme.text; font.pixelSize: 13
+                        KeyNavigation.tab: setupConfirm
+                        onAccepted: setupConfirm.forceActiveFocus()
+                        HoverHandler { cursorShape: Qt.IBeamCursor }
                         Text { anchors.verticalCenter: parent.verticalCenter; text: "Password (min 8 characters)"; color: Theme.textDim; font.pixelSize: 13; visible: parent.text.length === 0 }
                     }
                 }
@@ -171,6 +172,7 @@ Item {
                         verticalAlignment: TextInput.AlignVCenter
                         echoMode: TextInput.Password
                         color: Theme.text; font.pixelSize: 13
+                        HoverHandler { cursorShape: Qt.IBeamCursor }
                         onAccepted: {
                             accounts.createInitialAccount(setupDisplay.text, setupUser.text, setupPw.text, setupConfirm.text)
                         }
@@ -192,7 +194,7 @@ Item {
                     Layout.fillWidth: true; height: 42; radius: 21
                     color: createHov.hovered ? Qt.lighter(Theme.accent, 1.08) : Theme.accent
                     Behavior on color { ColorAnimation { duration: Theme.motionFast } }
-                    Text { anchors.centerIn: parent; text: "Create Account & Sign In"; color: "#0B1211"; font.family: Theme.uiFont; font.pixelSize: 13; font.weight: Font.Bold }
+                    Text { anchors.centerIn: parent; text: "Continue"; color: "#0B1211"; font.family: Theme.uiFont; font.pixelSize: 13; font.weight: Font.Bold }
                     HoverHandler { id: createHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
                         onTapped: {
@@ -290,6 +292,7 @@ Item {
                     font.family: Theme.uiFont
                     font.pixelSize: 13
                     enabled: accounts.lockoutSecondsRemaining <= 0
+                    HoverHandler { cursorShape: Qt.IBeamCursor }
                     onAccepted: {
                         if (accounts.login(root.selectedUsername, text)) {
                             text = ""

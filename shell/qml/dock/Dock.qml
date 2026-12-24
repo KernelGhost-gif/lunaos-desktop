@@ -13,9 +13,9 @@ Item {
     signal spotlightRequested()
     signal lockRequested()
 
-    readonly property real baseIconSize: 57.6
-    readonly property real maximumIconSize: 115.2
-    readonly property real dockBarHeight: Theme.dockHeight
+    readonly property real baseIconSize: parent ? Theme.clamp(Math.min(parent.width / 22, parent.height / 14), 38, 54) : 48
+    readonly property real maximumIconSize: Math.round(baseIconSize * 1.6)
+    readonly property real dockBarHeight: Math.round(baseIconSize + 14)
     property real pointerX: -1
 
     readonly property var apps: [
@@ -72,7 +72,9 @@ Item {
     }
 
     width: dockRow.implicitWidth + 28
-    height: Theme.dockHeight + 56
+    height: dockBarHeight + 48
+    transformOrigin: Item.Bottom
+    scale: parent ? Math.min(1.0, (parent.width - 24) / Math.max(1, width)) : 1.0
 
     // Soft ambient shadow behind the glass shelf.
     Rectangle {

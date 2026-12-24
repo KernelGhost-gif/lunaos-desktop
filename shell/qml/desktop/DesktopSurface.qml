@@ -114,7 +114,7 @@ Item {
         anchors.fill: parent
         anchors.leftMargin: luna.useLeftRail ? Theme.railWidth : 0
         anchors.topMargin: luna.useLeftRail ? 0 : Theme.menuBarHeight
-        anchors.bottomMargin: luna.useLeftRail ? 0 : Theme.dockHeight + 16
+        anchors.bottomMargin: luna.useLeftRail ? 0 : (bottomDock.dockBarHeight + 24)
         visible: !previewHideWidgets && root.openWindows.length === 0
         opacity: visible ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.motionFast } }
@@ -129,7 +129,7 @@ Item {
         anchors.fill: parent
         anchors.leftMargin: luna.useLeftRail ? Theme.railWidth : 0
         anchors.topMargin: luna.useLeftRail ? 0 : Theme.menuBarHeight
-        anchors.bottomMargin: luna.useLeftRail ? 0 : Theme.dockHeight + 18
+        anchors.bottomMargin: luna.useLeftRail ? 0 : (bottomDock.dockBarHeight + 26)
     }
 
     // External sandboxed Wayland client layer
@@ -186,9 +186,10 @@ Item {
     }
 
     Dock {
+        id: bottomDock
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 10
+        anchors.bottomMargin: 12
         z: 1900
         visible: !luna.useLeftRail
         activeApps: root.activeApps
@@ -225,11 +226,12 @@ Item {
         onClosed: root.promptOpen = false
     }
 
-    // Keyboard shortcuts
-    Shortcut { sequence: "Ctrl+Space"; onActivated: { root.spotlightOpen = !root.spotlightOpen; root.controlCenterOpen = false } }
-    Shortcut { sequence: "Ctrl+K"; onActivated: { root.spotlightOpen = !root.spotlightOpen; root.controlCenterOpen = false } }
-    Shortcut { sequence: "Ctrl+Alt+L"; onActivated: accounts.lockSession() }
-    Shortcut { sequence: "Escape"; onActivated: { root.spotlightOpen = false; root.controlCenterOpen = false; root.promptOpen = false } }
+    // Application-wide keyboard shortcuts
+    Shortcut { sequence: "Ctrl+Space"; context: Qt.ApplicationShortcut; onActivated: { root.spotlightOpen = !root.spotlightOpen; root.controlCenterOpen = false } }
+    Shortcut { sequence: "Alt+Space"; context: Qt.ApplicationShortcut; onActivated: { root.spotlightOpen = !root.spotlightOpen; root.controlCenterOpen = false } }
+    Shortcut { sequence: "Ctrl+K"; context: Qt.ApplicationShortcut; onActivated: { root.spotlightOpen = !root.spotlightOpen; root.controlCenterOpen = false } }
+    Shortcut { sequence: "Ctrl+Alt+L"; context: Qt.ApplicationShortcut; onActivated: accounts.lockSession() }
+    Shortcut { sequence: "Escape"; context: Qt.ApplicationShortcut; onActivated: { root.spotlightOpen = false; root.controlCenterOpen = false; root.promptOpen = false } }
 
     Timer {
         interval: 1200
