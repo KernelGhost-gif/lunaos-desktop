@@ -89,7 +89,7 @@ jobs:
           printf '\necho "SZH_INITRAMFS_READY" >/dev/console\n' >> "$TMP_INITRD/etc/init.d/rcS"
           # Git stores the szh rootfs binaries as non-executable blobs; restore ELF execute bits.
           find "$TMP_INITRD/bin" "$TMP_INITRD/sbin" -type f -exec chmod 0755 {} +
-          chmod 0755 "$TMP_INITRD/init" "$TMP_INITRD/lib/ld-musl-x86_64.so.1"
+          chmod 0755 "$TMP_INITRD/init" "$TMP_INITRD/lib/ld-musl-x86_64.so.1" "$TMP_INITRD/etc/init.d/rcS"
 
           (cd "$TMP_INITRD" && find . -print0 | cpio --null --create --format=newc --owner=0:0 | gzip -1) \
             > "$RUNNER_TEMP/szh-initrd.gz"
