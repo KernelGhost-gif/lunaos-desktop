@@ -89,7 +89,11 @@ def available_groups(admin):
 
 
 def write_primary(username):
-    PRIMARY_FILE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    PRIMARY_FILE.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    # The primary username is not secret; the unprivileged desktop must read it
+    # to stop first-run setup and select the user's real Linux identity.
+    os.chown(PRIMARY_FILE.parent, 0, 0)
+    os.chmod(PRIMARY_FILE.parent, 0o755)
     temp = PRIMARY_FILE.with_name(PRIMARY_FILE.name + ".tmp")
     fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
