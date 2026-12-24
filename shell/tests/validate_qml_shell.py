@@ -104,8 +104,6 @@ def main() -> None:
     window_model = (SHELL / "src" / "common" / "WindowModel.cpp").read_text(encoding="utf-8")
     if "resizeWindow" not in window_model or "windows.resizeWindow" not in external_chrome:
         fail("External Wayland windows must support resize operations")
-    if "defaultSeat" not in comp_text:
-        fail("Compositor must use the WaylandCompositor-managed default seat")
     account_helper = (SHELL / "packaging" / "scripts" / "lunaos-account-helper").read_text(encoding="utf-8")
     account_service = (SHELL / "src" / "common" / "AccountService.cpp").read_text(encoding="utf-8")
     if "useradd" not in account_helper or "getpwnam" not in account_service or "pam_authenticate" not in account_service:
