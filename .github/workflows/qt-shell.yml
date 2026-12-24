@@ -56,12 +56,9 @@ jobs:
         run: |
           set -euo pipefail
           SZH_DIR="$RUNNER_TEMP/szh"
-          git clone --quiet --depth 1 --filter=blob:none --no-checkout \\
-            https://github.com/KernelGhost-gif/szh.git "$SZH_DIR"
+          git clone --quiet --depth 1 --filter=blob:none --no-checkout https://github.com/KernelGhost-gif/szh.git "$SZH_DIR"
           git -C "$SZH_DIR" sparse-checkout init --no-cone
-          git -C "$SZH_DIR" sparse-checkout set --no-cone \\
-            'linux_distro_original/distro/fs/**' \\
-            'linux_distro_original/src/linux/arch/x86/boot/bzImage'
+          git -C "$SZH_DIR" sparse-checkout set --no-cone 'linux_distro_original/distro/fs/**' 'linux_distro_original/src/linux/arch/x86/boot/bzImage'
           git -C "$SZH_DIR" checkout --quiet 0214fcc7ae18e6ca8333fcc797f29b818a938f02
           ROOTFS="$SZH_DIR/linux_distro_original/distro/fs"
           KERNEL="$SZH_DIR/linux_distro_original/src/linux/arch/x86/boot/bzImage"
@@ -73,57 +70,8 @@ jobs:
           chmod 0755 "$TMP_INITRD/init" "$TMP_INITRD/bin/sh"
           (cd "$TMP_INITRD" && find . -print0 | cpio --null --create --format=newc --owner=0:0 | gzip -1) > "$RUNNER_TEMP/szh-initrd.gz"
           gzip -t "$RUNNER_TEMP/szh-initrd.gz"
-          gzip -cd "$RUNNER_TEMP/szh-initrd.gz" | cpio --quiet -t | grep -E '(^|/)init        run: |
-          cmake -S shell -B shell/build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build shell/build --parallel
-
-      - name: Capture live Qt 6 compositor screenshots
-        run: |
-          export XDG_RUNTIME_DIR="$(mktemp -d)"
-          chmod 700 "$XDG_RUNTIME_DIR"
-          export QT_QPA_PLATFORM=xcb
-          export LIBGL_ALWAYS_SOFTWARE=1
-          mkdir -p "$PWD/screenshots"
-          # 1. Atmospheric Misty Pine Desktop (Left Rail + Hero Clock + Real System Widgets)
-          xvfb-run -a -s "-screen 0 1440x900x24" \
-            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-1-$$" \
-            --preview-desktop --wallpaper 0 --palette 0 \
-            --screenshot "$PWD/screenshots/lunaos-desktop.png" --screenshot-delay 2600
-          # 2. Detached Two-Part Glassy Spotlight Search Bar
-          xvfb-run -a -s "-screen 0 1440x900x24" \
-            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-2-$$" \
-            --wallpaper 0 --palette 1 --preview-spotlight \
-            --screenshot "$PWD/screenshots/lunaos-spotlight.png" --screenshot-delay 2600
-          # 3. Secure First-Run Login / Account Setup Screen
-          xvfb-run -a -s "-screen 0 1440x900x24" \
-            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-3-$$" \
-            --wallpaper 0 --palette 0 --preview-login \
-            --screenshot "$PWD/screenshots/lunaos-login.png" --screenshot-delay 2600
-          # 4. Real App Store & Compatibility Center
-          xvfb-run -a -s "-screen 0 1440x900x24" \
-            ./shell/build/lunaos-desktop --socket-name "lunaos-ci-4-$$" \
-            --wallpaper 0 --palette 0 --preview-apps \
-            --screenshot "$PWD/screenshots/lunaos-apps.png" --screenshot-delay 4200
-          ls -lh "$PWD/screenshots"
-
-      - name: Upload live compositor screenshots
-        uses: actions/upload-artifact@v4
-        with:
-          name: lunaos-desktop-screenshot
-          path: screenshots/*.png
-          if-no-files-found: error
-
-      - name: Upload compiled lunaos-desktop binary
-        uses: actions/upload-artifact@v4
-        with:
-          name: lunaos-desktop-bin
-          path: |
-            shell/build/lunaos-desktop
-            shell/build/LunaOS/qmldir
-          if-no-files-found: error
-
-          echo "szh boot artifacts validated: $(du -h "$KERNEL" "$RUNNER_TEMP/szh-initrd.gz" | tr '\\n' ' ')"
-
+          gzip -cd "$RUNNER_TEMP/szh-initrd.gz" | cpio --quiet -t | grep -E '(^|/)init$'
+          echo "szh initramfs validated"
       - name: Configure and build lunaos-desktop
         run: |
           cmake -S shell -B shell/build -G Ninja -DCMAKE_BUILD_TYPE=Release
