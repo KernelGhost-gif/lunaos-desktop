@@ -107,6 +107,16 @@ target_link_libraries(lunaos-desktop PRIVATE
 )
 if(UNIX AND NOT APPLE)
     target_link_libraries(lunaos-desktop PRIVATE ${LIBUTIL})
+
+    # The smoke executable exercises the same PTY service used by TerminalPage.
+    qt_add_executable(terminal-service-smoke
+        tests/terminal_service_smoke.cpp
+        src/common/TerminalService.h
+        src/common/TerminalService.cpp
+    )
+    target_include_directories(terminal-service-smoke PRIVATE src)
+    target_link_libraries(terminal-service-smoke PRIVATE Qt6::Core ${LIBUTIL})
+    target_compile_options(terminal-service-smoke PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 install(TARGETS lunaos-desktop RUNTIME DESTINATION opt/lunaos/bin)
