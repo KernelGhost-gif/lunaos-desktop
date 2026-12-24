@@ -35,10 +35,20 @@ jobs:
           git fetch --no-tags origin "$REF"
           git checkout --detach "$EVENT_SHA"
 
-      - name: Static QML shell and account-helper validation
+      - name: Static QML, account-helper and ISO workflow validation
         run: |
           python3 shell/tests/validate_qml_shell.py
           python3 -m py_compile shell/packaging/scripts/lunaos-account-helper
+          ruby -e 'require "yaml"; YAML.load_file(".github/workflows/build-iso.yml")'
+          python3 - <<'PY'
+          from pathlib import Path
+          workflow = Path(".github/workflows/build-iso.yml").read_text(encoding="utf-8")
+          assert workflow.count("- name: Upload bootable ISO artifact") == 1
+          assert workflow.count("# GRUB configuration (hybrid BIOS + UEFI)") == 1
+          assert "linux /casper/szh-bzImage rdinit=/init console=tty0 rw" in workflow
+          assert "flatpak remote-add --if-not-exists --system flathub" in workflow
+          print("ISO workflow structure: PASS")
+          PY
 
       - name: Install Qt 6 Wayland, OpenSSL, and screenshot dependencies
         run: |
