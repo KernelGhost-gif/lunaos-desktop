@@ -1,53 +1,102 @@
-// LunaOS Local Shell Account & Session Lock Service
+// LunaOS Linux Account & Session Lock Service
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "AccountService.h"
 
 #include <QDateTime>
-#include <QDir>
 #include <QFile>
-#include <QFileInfo>
-#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
 #include <QRegularExpression>
-#include <QStandardPaths>
 
 #include <openssl/crypto.h>
-#include <openssl/evp.h>
-#include <openssl/rand.h>
+#include <security/pam_appl.h>
+
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+#include <grp.h>
+#include <pwd.h>
+#include <unistd.h>
 
 namespace {
-constexpr int kSaltBytes = 16;
-constexpr int kHashBytes = 32;
-constexpr int kPbkdf2Iterations = 310000;
 constexpr int kMinPasswordLen = 8;
 constexpr int kMaxFreeAttempts = 5;
 constexpr qint64 kBaseLockoutMs = 30000;
+const QString kPrimaryUserFile = QStringLiteral("/var/lib/lunaos/primary-user");
+const QString kAccountHelper = QStringLiteral("/usr/local/libexec/lunaos-account-helper");
 
 QString normalizeUsername(const QString &raw)
 {
     return raw.trimmed().toLower();
 }
 
-bool isValidUsername(const QString &u)
+bool isValidUsername(const QString &username)
 {
     static const QRegularExpression re(QStringLiteral("^[a-z][a-z0-9._-]{1,31}$"));
-    return re.match(u).hasMatch();
+    return re.match(username).hasMatch();
 }
 
-void cleanseUtf8(QByteArray &buf)
+struct PamCredentials {
+    const char *password = nullptr;
+};
+
+int pamConversation(int count,
+                    const struct pam_message **messages,
+                    struct pam_response **responses,
+                    void *data)
 {
-    if (!buf.isEmpty()) {
-        OPENSSL_cleanse(buf.data(), static_cast<size_t>(buf.size()));
-        buf.clear();
+    if (count <= 0 || !messages || !responses || !data) {
+        return PAM_CONV_ERR;
     }
+    const auto *credentials = static_cast<const PamCredentials *>(data);
+    auto *reply = static_cast<struct pam_response *>(
+        std::calloc(static_cast<size_t>(count), sizeof(struct pam_response)));
+    if (!reply) {
+        return PAM_BUF_ERR;
+    }
+
+    for (int i = 0; i < count; ++i) {
+        switch (messages[i]->msg_style) {
+        case PAM_PROMPT_ECHO_OFF:
+        case PAM_PROMPT_ECHO_ON:
+            reply[i].resp = ::strdup(credentials->password ? credentials->password : "");
+            if (!reply[i].resp) {
+                for (int j = 0; j < i; ++j) {
+                    std::free(reply[j].resp);
+                }
+                std::free(reply);
+                return PAM_BUF_ERR;
+            }
+            reply[i].resp_retcode = 0;
+            break;
+        case PAM_TEXT_INFO:
+        case PAM_ERROR_MSG:
+            reply[i].resp = nullptr;
+            reply[i].resp_retcode = 0;
+            break;
+        default:
+            for (int j = 0; j < i; ++j) {
+                std::free(reply[j].resp);
+            }
+            std::free(reply);
+            return PAM_CONV_ERR;
+        }
+    }
+
+    *responses = reply;
+    return PAM_SUCCESS;
 }
 } // namespace
 
 AccountService::AccountService(QObject *parent)
     : QObject(parent)
 {
+    if (const struct passwd *current = ::getpwuid(::getuid())) {
+        m_activeUsername = QString::fromLocal8Bit(current->pw_name);
+    }
+
     m_lockoutTimer.setInterval(1000);
     connect(&m_lockoutTimer, &QTimer::timeout, this, [this] {
         emit lockoutTick();
@@ -60,12 +109,23 @@ AccountService::AccountService(QObject *parent)
     m_locked = true;
 }
 
-QString AccountService::storagePath() const
+bool AccountService::needsSetup() const
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation);
-    const QString dirPath = (base.isEmpty() ? QDir::homePath() + QStringLiteral("/.config") : base)
-        + QStringLiteral("/lunaos");
-    return dirPath + QStringLiteral("/accounts.json");
+    const QString primary = primaryUsername();
+    if (!isValidUsername(primary)) {
+        return true;
+    }
+    const QByteArray name = primary.toLocal8Bit();
+    return ::getpwnam(name.constData()) == nullptr;
+}
+
+QString AccountService::primaryUsername() const
+{
+    QFile file(kPrimaryUserFile);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    return QString::fromUtf8(file.readAll()).trimmed();
 }
 
 void AccountService::setPreviewBypass(bool bypass)
@@ -86,63 +146,204 @@ void AccountService::setSelectedLoginUsername(const QString &username)
 
 QString AccountService::activeDisplayName() const
 {
-    const int idx = findAccountIndex(m_activeUsername);
-    return idx >= 0 ? m_accounts.at(idx).displayName : QStringLiteral("Signed Out");
+    const int index = findAccountIndex(m_activeUsername);
+    return index >= 0 ? m_accounts.at(index).displayName : m_activeUsername;
 }
 
 bool AccountService::activeIsAdmin() const
 {
-    const int idx = findAccountIndex(m_activeUsername);
-    return idx >= 0 && m_accounts.at(idx).isAdmin;
+    return isAdminUser(m_activeUsername);
 }
 
 QVariantList AccountService::accounts() const
 {
-    QVariantList out;
-    out.reserve(m_accounts.size());
-    for (const auto &acc : m_accounts) {
-        out.push_back(QVariantMap{
-            { "username", acc.username },
-            { "displayName", acc.displayName },
-            { "isAdmin", acc.isAdmin },
-            { "initials", acc.displayName.isEmpty()
-                ? acc.username.left(2).toUpper()
-                : acc.displayName.left(1).toUpper() },
+    QVariantList result;
+    result.reserve(m_accounts.size());
+    for (const LocalAccount &account : m_accounts) {
+        result.push_back(QVariantMap{
+            { QStringLiteral("username"), account.username },
+            { QStringLiteral("displayName"), account.displayName },
+            { QStringLiteral("isAdmin"), account.isAdmin },
+            { QStringLiteral("initials"), account.displayName.isEmpty()
+                ? account.username.left(2).toUpper()
+                : account.displayName.left(1).toUpper() },
         });
     }
-    return out;
+    return result;
 }
 
 int AccountService::findAccountIndex(const QString &username) const
 {
-    const QString u = normalizeUsername(username);
+    const QString normalized = normalizeUsername(username);
     for (int i = 0; i < m_accounts.size(); ++i) {
-        if (m_accounts.at(i).username == u) {
+        if (m_accounts.at(i).username == normalized) {
             return i;
         }
     }
     return -1;
 }
 
+bool AccountService::isAdminUser(const QString &username) const
+{
+    if (username.isEmpty()) {
+        return false;
+    }
+
+    QFile groupFile(QStringLiteral("/etc/group"));
+    if (!groupFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return false;
+    }
+
+    while (!groupFile.atEnd()) {
+        const QStringList fields = QString::fromUtf8(groupFile.readLine()).trimmed().split(u':');
+        if (fields.size() < 4 || (fields.at(0) != QStringLiteral("sudo")
+                                  && fields.at(0) != QStringLiteral("lunaos-admin"))) {
+            continue;
+        }
+        const QStringList members = fields.at(3).split(u',', Qt::SkipEmptyParts);
+        if (members.contains(username)) {
+            return true;
+        }
+        const QByteArray userBytes = username.toLocal8Bit();
+        const struct passwd *user = ::getpwnam(userBytes.constData());
+        bool gidOk = false;
+        const uint groupId = fields.at(2).toUInt(&gidOk);
+        if (user && gidOk && user->pw_gid == static_cast<gid_t>(groupId)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void AccountService::loadAccounts()
+{
+    m_accounts.clear();
+
+    QFile passwdFile(QStringLiteral("/etc/passwd"));
+    if (passwdFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        while (!passwdFile.atEnd()) {
+            const QStringList fields = QString::fromUtf8(passwdFile.readLine()).trimmed().split(u':');
+            if (fields.size() < 7) {
+                continue;
+            }
+
+            bool uidOk = false;
+            const uint uid = fields.at(2).toUInt(&uidOk);
+            if (!uidOk || uid < 1000 || uid >= 60000) {
+                continue;
+            }
+            const QString shell = fields.at(6);
+            if (shell.endsWith(QStringLiteral("/nologin")) || shell.endsWith(QStringLiteral("/false"))) {
+                continue;
+            }
+
+            const QString username = normalizeUsername(fields.at(0));
+            if (!isValidUsername(username)) {
+                continue;
+            }
+            QString displayName = fields.at(4).section(u',', 0, 0).trimmed();
+            if (displayName.isEmpty()) {
+                displayName = username;
+            }
+            m_accounts.push_back(LocalAccount{username, displayName, isAdminUser(username), uid});
+        }
+    }
+
+    std::sort(m_accounts.begin(), m_accounts.end(), [](const LocalAccount &a, const LocalAccount &b) {
+        return a.username < b.username;
+    });
+
+    if (const struct passwd *current = ::getpwuid(::getuid())) {
+        m_activeUsername = QString::fromLocal8Bit(current->pw_name);
+    }
+    emit accountsChanged();
+    emit activeUserChanged();
+}
+
+bool AccountService::runAccountHelper(const QJsonObject &request, QString *errorMessage) const
+{
+    QProcess process;
+    process.setProgram(QStringLiteral("/usr/bin/sudo"));
+    process.setArguments({ QStringLiteral("-n"), kAccountHelper });
+    process.setProcessChannelMode(QProcess::SeparateChannels);
+    process.start();
+
+    if (!process.waitForStarted(3000)) {
+        if (errorMessage) *errorMessage = QStringLiteral("Could not start the Linux account helper.");
+        return false;
+    }
+
+    QByteArray payload = QJsonDocument(request).toJson(QJsonDocument::Compact);
+    const qint64 written = process.write(payload);
+    OPENSSL_cleanse(payload.data(), static_cast<size_t>(payload.size()));
+    process.closeWriteChannel();
+
+    if (written < 0 || !process.waitForFinished(15000)) {
+        process.kill();
+        process.waitForFinished(1000);
+        if (errorMessage) *errorMessage = QStringLiteral("Linux account helper timed out.");
+        return false;
+    }
+
+    const QByteArray standardOutput = process.readAllStandardOutput();
+    const QByteArray standardError = process.readAllStandardError().trimmed();
+    const QJsonDocument response = QJsonDocument::fromJson(standardOutput);
+    const QString helperError = response.isObject()
+        ? response.object().value(QStringLiteral("error")).toString()
+        : QString();
+
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0
+        || (response.isObject() && !response.object().value(QStringLiteral("ok")).toBool())) {
+        if (errorMessage) {
+            *errorMessage = !helperError.isEmpty() ? helperError
+                : (!standardError.isEmpty() ? QString::fromLocal8Bit(standardError)
+                                            : QStringLiteral("Linux account operation failed."));
+        }
+        return false;
+    }
+    return true;
+}
+
+bool AccountService::authenticatePam(const QString &username, const QString &password) const
+{
+    if (username.isEmpty() || password.isEmpty()) {
+        return false;
+    }
+
+    QByteArray userBytes = username.toLocal8Bit();
+    QByteArray passwordBytes = password.toUtf8();
+    PamCredentials credentials{passwordBytes.constData()};
+    struct pam_conv conversation {
+        pamConversation,
+        &credentials
+    };
+    pam_handle_t *handle = nullptr;
+    int result = ::pam_start("lunaos", userBytes.constData(), &conversation, &handle);
+    if (result == PAM_SUCCESS) {
+        result = ::pam_authenticate(handle, 0);
+    }
+    if (result == PAM_SUCCESS) {
+        result = ::pam_acct_mgmt(handle, 0);
+    }
+    if (handle) {
+        (void)::pam_end(handle, result);
+    }
+    OPENSSL_cleanse(passwordBytes.data(), static_cast<size_t>(passwordBytes.size()));
+    return result == PAM_SUCCESS;
+}
+
 int AccountService::remainingLockoutFor(const QString &username) const
 {
-    const int idx = findAccountIndex(username);
-    if (idx < 0) return 0;
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    const qint64 delta = m_accounts.at(idx).lockedUntilMs - now;
-    return delta > 0 ? static_cast<int>((delta + 999) / 1000) : 0;
+    if (normalizeUsername(username) != m_selectedLoginUsername) {
+        return 0;
+    }
+    const qint64 remaining = m_lockedUntilMs - QDateTime::currentMSecsSinceEpoch();
+    return remaining > 0 ? static_cast<int>((remaining + 999) / 1000) : 0;
 }
 
 int AccountService::lockoutSecondsRemaining() const
 {
-    if (!m_selectedLoginUsername.isEmpty()) {
-        return remainingLockoutFor(m_selectedLoginUsername);
-    }
-    int maxSec = 0;
-    for (const auto &acc : m_accounts) {
-        maxSec = qMax(maxSec, remainingLockoutFor(acc.username));
-    }
-    return maxSec;
+    return remainingLockoutFor(m_selectedLoginUsername);
 }
 
 void AccountService::updateLockoutTimer()
@@ -152,10 +353,10 @@ void AccountService::updateLockoutTimer()
     }
 }
 
-void AccountService::setError(const QString &msg)
+void AccountService::setError(const QString &message)
 {
-    if (m_lastError != msg) {
-        m_lastError = msg;
+    if (m_lastError != message) {
+        m_lastError = message;
         emit errorChanged();
     }
 }
@@ -167,135 +368,22 @@ void AccountService::clearError()
 
 int AccountService::passwordStrength(const QString &password) const
 {
-    // Returns 0..4 (0 empty/weak, 4 strong)
     if (password.isEmpty()) return 0;
     int score = 0;
     if (password.length() >= 8) ++score;
     if (password.length() >= 12) ++score;
-    bool hasUpper = false, hasLower = false, hasDigit = false, hasSymbol = false;
-    for (QChar ch : password) {
-        if (ch.isUpper()) hasUpper = true;
-        else if (ch.isLower()) hasLower = true;
-        else if (ch.isDigit()) hasDigit = true;
-        else hasSymbol = true;
+
+    bool upper = false, lower = false, digit = false, symbol = false;
+    for (QChar character : password) {
+        if (character.isUpper()) upper = true;
+        else if (character.isLower()) lower = true;
+        else if (character.isDigit()) digit = true;
+        else symbol = true;
     }
-    const int classes = (hasUpper ? 1 : 0) + (hasLower ? 1 : 0) + (hasDigit ? 1 : 0) + (hasSymbol ? 1 : 0);
+    const int classes = (upper ? 1 : 0) + (lower ? 1 : 0) + (digit ? 1 : 0) + (symbol ? 1 : 0);
     if (classes >= 2) ++score;
     if (classes >= 3 && password.length() >= 10) ++score;
     return qBound(0, score, 4);
-}
-
-bool AccountService::deriveHash(const QString &password,
-                                const QByteArray &salt,
-                                int iterations,
-                                QByteArray &outHash) const
-{
-    if (salt.size() != kSaltBytes || iterations < 100000) {
-        return false;
-    }
-    QByteArray pw = password.toUtf8();
-    outHash.resize(kHashBytes);
-    const int ok = PKCS5_PBKDF2_HMAC(
-        pw.constData(),
-        pw.size(),
-        reinterpret_cast<const unsigned char *>(salt.constData()),
-        salt.size(),
-        iterations,
-        EVP_sha256(),
-        outHash.size(),
-        reinterpret_cast<unsigned char *>(outHash.data()));
-    cleanseUtf8(pw);
-    return ok == 1;
-}
-
-bool AccountService::verifyAccountPassword(const LocalAccount &acc, const QString &password) const
-{
-    QByteArray candidate;
-    if (!deriveHash(password, acc.salt, acc.iterations, candidate)) {
-        return false;
-    }
-    const bool match = (candidate.size() == acc.hash.size())
-        && (CRYPTO_memcmp(candidate.constData(), acc.hash.constData(), static_cast<size_t>(acc.hash.size())) == 0);
-    cleanseUtf8(candidate);
-    return match;
-}
-
-void AccountService::loadAccounts()
-{
-    m_accounts.clear();
-    QFile f(storagePath());
-    if (!f.exists() || !f.open(QIODevice::ReadOnly)) {
-        return;
-    }
-    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
-    if (!doc.isObject()) return;
-    const QJsonArray arr = doc.object().value(QStringLiteral("accounts")).toArray();
-    for (const QJsonValue &v : arr) {
-        if (!v.isObject()) continue;
-        const QJsonObject o = v.toObject();
-        LocalAccount acc;
-        acc.username = normalizeUsername(o.value(QStringLiteral("username")).toString());
-        acc.displayName = o.value(QStringLiteral("displayName")).toString().trimmed();
-        acc.isAdmin = o.value(QStringLiteral("isAdmin")).toBool(false);
-        acc.salt = QByteArray::fromBase64(o.value(QStringLiteral("salt")).toString().toLatin1());
-        acc.hash = QByteArray::fromBase64(o.value(QStringLiteral("hash")).toString().toLatin1());
-        acc.iterations = o.value(QStringLiteral("iterations")).toInt(kPbkdf2Iterations);
-        acc.failedAttempts = qMax(0, o.value(QStringLiteral("failedAttempts")).toInt(0));
-        acc.lockedUntilMs = static_cast<qint64>(o.value(QStringLiteral("lockedUntilMs")).toDouble(0));
-        if (isValidUsername(acc.username) && acc.salt.size() == kSaltBytes && acc.hash.size() == kHashBytes) {
-            m_accounts.push_back(acc);
-        }
-    }
-}
-
-bool AccountService::saveAccounts() const
-{
-    const QString path = storagePath();
-    const QString dirPath = QFileInfo(path).absolutePath();
-    QDir().mkpath(dirPath);
-    QFile::setPermissions(dirPath,
-        QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
-
-    QJsonArray arr;
-    for (const auto &acc : m_accounts) {
-        arr.append(QJsonObject{
-            { "username", acc.username },
-            { "displayName", acc.displayName },
-            { "isAdmin", acc.isAdmin },
-            { "salt", QString::fromLatin1(acc.salt.toBase64()) },
-            { "hash", QString::fromLatin1(acc.hash.toBase64()) },
-            { "iterations", acc.iterations },
-            { "failedAttempts", acc.failedAttempts },
-            { "lockedUntilMs", static_cast<double>(acc.lockedUntilMs) },
-        });
-    }
-
-    const QByteArray payload = QJsonDocument(QJsonObject{
-        { "schema_version", 1 },
-        { "kdf", QStringLiteral("pbkdf2-hmac-sha256") },
-        { "accounts", arr },
-    }).toJson(QJsonDocument::Indented);
-
-    const QString tmpPath = path + QStringLiteral(".tmp");
-    QFile tmp(tmpPath);
-    if (!tmp.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        return false;
-    }
-    tmp.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
-    const qint64 written = tmp.write(payload);
-    tmp.flush();
-    tmp.close();
-    if (written != payload.size()) {
-        QFile::remove(tmpPath);
-        return false;
-    }
-    QFile::remove(path);
-    if (!QFile::rename(tmpPath, path)) {
-        QFile::remove(tmpPath);
-        return false;
-    }
-    QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
-    return true;
 }
 
 bool AccountService::createInitialAccount(const QString &displayName,
@@ -304,18 +392,18 @@ bool AccountService::createInitialAccount(const QString &displayName,
                                           const QString &confirmPassword)
 {
     clearError();
-    if (!m_accounts.isEmpty()) {
-        setError(QStringLiteral("An account already exists. Use Settings to add another."));
+    const QString display = displayName.trimmed();
+    const QString user = normalizeUsername(username);
+    if (!needsSetup()) {
+        setError(QStringLiteral("The primary Linux account has already been created."));
         return false;
     }
-    const QString disp = displayName.trimmed();
-    const QString user = normalizeUsername(username);
-    if (disp.isEmpty()) {
+    if (display.isEmpty()) {
         setError(QStringLiteral("Display name is required."));
         return false;
     }
     if (!isValidUsername(user)) {
-        setError(QStringLiteral("Username must start with a letter and be 2–32 lowercase letters, numbers, '.', '_', or '-'."));
+        setError(QStringLiteral("Username must start with a letter and contain 2–32 lowercase letters, numbers, '.', '_' or '-'."));
         return false;
     }
     if (password.length() < kMinPasswordLen) {
@@ -327,35 +415,21 @@ bool AccountService::createInitialAccount(const QString &displayName,
         return false;
     }
 
-    QByteArray salt(kSaltBytes, 0);
-    if (RAND_bytes(reinterpret_cast<unsigned char *>(salt.data()), salt.size()) != 1) {
-        setError(QStringLiteral("CSPRNG failure generating salt."));
-        return false;
-    }
-    QByteArray hash;
-    if (!deriveHash(password, salt, kPbkdf2Iterations, hash)) {
-        setError(QStringLiteral("Failed to derive password key."));
+    QString helperError;
+    const QJsonObject request{
+        { QStringLiteral("action"), QStringLiteral("bootstrap") },
+        { QStringLiteral("username"), user },
+        { QStringLiteral("display_name"), display },
+        { QStringLiteral("password"), password },
+    };
+    if (!runAccountHelper(request, &helperError)) {
+        setError(helperError);
         return false;
     }
 
-    LocalAccount acc;
-    acc.username = user;
-    acc.displayName = disp;
-    acc.isAdmin = true;
-    acc.salt = salt;
-    acc.hash = hash;
-    acc.iterations = kPbkdf2Iterations;
-    m_accounts.push_back(acc);
-
-    if (!saveAccounts()) {
-        m_accounts.clear();
-        setError(QStringLiteral("Could not save account securely."));
-        return false;
-    }
-    m_activeUsername = user;
-    m_locked = false;
-    emit accountsChanged();
-    emit activeUserChanged();
+    m_locked = true;
+    setError(QStringLiteral("Linux account created. Switching to /home/%1…").arg(user));
+    loadAccounts();
     emit lockStateChanged();
     return true;
 }
@@ -367,80 +441,62 @@ bool AccountService::addAccount(const QString &adminPassword,
                                 bool makeAdmin)
 {
     clearError();
-    const int adminIdx = findAccountIndex(m_activeUsername);
-    if (adminIdx < 0 || !m_accounts.at(adminIdx).isAdmin) {
-        setError(QStringLiteral("Only an administrator account can add new users."));
-        return false;
-    }
-    if (!verifyAccountPassword(m_accounts.at(adminIdx), adminPassword)) {
-        setError(QStringLiteral("Administrator password is incorrect."));
-        return false;
-    }
-    const QString disp = displayName.trimmed();
     const QString user = normalizeUsername(username);
-    if (disp.isEmpty() || !isValidUsername(user)) {
-        setError(QStringLiteral("Enter a valid display name and username."));
+    const QString display = displayName.trimmed();
+    if (!activeIsAdmin() || !authenticatePam(m_activeUsername, adminPassword)) {
+        setError(QStringLiteral("Administrator authentication failed."));
+        return false;
+    }
+    if (display.isEmpty() || !isValidUsername(user) || password.length() < kMinPasswordLen) {
+        setError(QStringLiteral("Enter a valid name, username and password of at least 8 characters."));
         return false;
     }
     if (findAccountIndex(user) >= 0) {
-        setError(QStringLiteral("That username already exists."));
-        return false;
-    }
-    if (password.length() < kMinPasswordLen) {
-        setError(QStringLiteral("Password must be at least 8 characters."));
+        setError(QStringLiteral("That Linux username already exists."));
         return false;
     }
 
-    QByteArray salt(kSaltBytes, 0);
-    if (RAND_bytes(reinterpret_cast<unsigned char *>(salt.data()), salt.size()) != 1) {
-        setError(QStringLiteral("CSPRNG failure generating salt."));
+    QString helperError;
+    if (!runAccountHelper(QJsonObject{
+            { QStringLiteral("action"), QStringLiteral("add") },
+            { QStringLiteral("username"), user },
+            { QStringLiteral("display_name"), display },
+            { QStringLiteral("password"), password },
+            { QStringLiteral("admin"), makeAdmin },
+        }, &helperError)) {
+        setError(helperError);
         return false;
     }
-    QByteArray hash;
-    if (!deriveHash(password, salt, kPbkdf2Iterations, hash)) {
-        setError(QStringLiteral("Failed to derive password key."));
-        return false;
-    }
-
-    m_accounts.push_back({ user, disp, makeAdmin, salt, hash, kPbkdf2Iterations, 0, 0 });
-    if (!saveAccounts()) {
-        m_accounts.pop_back();
-        setError(QStringLiteral("Could not save new account."));
-        return false;
-    }
-    emit accountsChanged();
+    loadAccounts();
     return true;
 }
 
 bool AccountService::deleteAccount(const QString &adminPassword, const QString &username)
 {
     clearError();
-    const int adminIdx = findAccountIndex(m_activeUsername);
-    if (adminIdx < 0 || !m_accounts.at(adminIdx).isAdmin) {
-        setError(QStringLiteral("Only an administrator account can remove users."));
+    const QString user = normalizeUsername(username);
+    if (!activeIsAdmin() || !authenticatePam(m_activeUsername, adminPassword)) {
+        setError(QStringLiteral("Administrator authentication failed."));
         return false;
     }
-    const QString target = normalizeUsername(username);
-    if (target == m_activeUsername) {
-        setError(QStringLiteral("Cannot remove the currently signed-in account."));
+    if (user == m_activeUsername || user == primaryUsername()) {
+        setError(QStringLiteral("The active or primary Linux account cannot be deleted."));
         return false;
     }
-    if (!verifyAccountPassword(m_accounts.at(adminIdx), adminPassword)) {
-        setError(QStringLiteral("Administrator password is incorrect."));
+    if (findAccountIndex(user) < 0) {
+        setError(QStringLiteral("Linux account not found."));
         return false;
     }
-    const int idx = findAccountIndex(target);
-    if (idx < 0) {
-        setError(QStringLiteral("Account not found."));
+
+    QString helperError;
+    if (!runAccountHelper(QJsonObject{
+            { QStringLiteral("action"), QStringLiteral("delete") },
+            { QStringLiteral("username"), user },
+        }, &helperError)) {
+        setError(helperError);
         return false;
     }
-    const LocalAccount removed = m_accounts.takeAt(idx);
-    if (!saveAccounts()) {
-        m_accounts.insert(idx, removed);
-        setError(QStringLiteral("Could not update account store."));
-        return false;
-    }
-    emit accountsChanged();
+    loadAccounts();
     return true;
 }
 
@@ -449,13 +505,8 @@ bool AccountService::changePassword(const QString &currentPassword,
                                     const QString &confirmPassword)
 {
     clearError();
-    const int idx = findAccountIndex(m_activeUsername);
-    if (idx < 0) {
-        setError(QStringLiteral("No active account."));
-        return false;
-    }
-    if (!verifyAccountPassword(m_accounts.at(idx), currentPassword)) {
-        setError(QStringLiteral("Current password is incorrect."));
+    if (!authenticatePam(m_activeUsername, currentPassword)) {
+        setError(QStringLiteral("Current Linux password is incorrect."));
         return false;
     }
     if (newPassword.length() < kMinPasswordLen) {
@@ -467,26 +518,13 @@ bool AccountService::changePassword(const QString &currentPassword,
         return false;
     }
 
-    QByteArray salt(kSaltBytes, 0);
-    if (RAND_bytes(reinterpret_cast<unsigned char *>(salt.data()), salt.size()) != 1) {
-        setError(QStringLiteral("CSPRNG failure generating salt."));
-        return false;
-    }
-    QByteArray hash;
-    if (!deriveHash(newPassword, salt, kPbkdf2Iterations, hash)) {
-        setError(QStringLiteral("Failed to derive password key."));
-        return false;
-    }
-
-    const QByteArray oldSalt = m_accounts[idx].salt;
-    const QByteArray oldHash = m_accounts[idx].hash;
-    m_accounts[idx].salt = salt;
-    m_accounts[idx].hash = hash;
-    m_accounts[idx].iterations = kPbkdf2Iterations;
-    if (!saveAccounts()) {
-        m_accounts[idx].salt = oldSalt;
-        m_accounts[idx].hash = oldHash;
-        setError(QStringLiteral("Could not save updated password."));
+    QString helperError;
+    if (!runAccountHelper(QJsonObject{
+            { QStringLiteral("action"), QStringLiteral("password") },
+            { QStringLiteral("username"), m_activeUsername },
+            { QStringLiteral("password"), newPassword },
+        }, &helperError)) {
+        setError(helperError);
         return false;
     }
     return true;
@@ -497,38 +535,48 @@ bool AccountService::login(const QString &username, const QString &password)
     clearError();
     const QString user = normalizeUsername(username);
     setSelectedLoginUsername(user);
-    const int idx = findAccountIndex(user);
-    if (idx < 0) {
-        setError(QStringLiteral("Invalid username or password."));
+    if (!isValidUsername(user) || findAccountIndex(user) < 0) {
+        setError(QStringLiteral("Select a valid Linux account."));
         return false;
     }
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (m_accounts[idx].lockedUntilMs > now) {
+    if (remainingLockoutFor(user) > 0) {
         updateLockoutTimer();
         setError(QStringLiteral("Too many attempts. Try again in %1s.").arg(remainingLockoutFor(user)));
         return false;
     }
-
-    if (!verifyAccountPassword(m_accounts.at(idx), password)) {
-        m_accounts[idx].failedAttempts += 1;
-        if (m_accounts[idx].failedAttempts >= kMaxFreeAttempts) {
-            const int exponent = qMin(m_accounts[idx].failedAttempts - kMaxFreeAttempts, 5);
-            const qint64 delayMs = kBaseLockoutMs * (qint64(1) << exponent);
-            m_accounts[idx].lockedUntilMs = now + delayMs;
+    if (!authenticatePam(user, password)) {
+        ++m_failedAttempts;
+        if (m_failedAttempts >= kMaxFreeAttempts) {
+            const int exponent = qMin(m_failedAttempts - kMaxFreeAttempts, 5);
+            const qint64 delay = kBaseLockoutMs * (qint64(1) << exponent);
+            m_lockedUntilMs = QDateTime::currentMSecsSinceEpoch() + delay;
             updateLockoutTimer();
-            setError(QStringLiteral("Too many attempts. Locked for %1s.").arg(delayMs / 1000));
+            setError(QStringLiteral("Too many attempts. Locked for %1s.").arg(delay / 1000));
         } else {
-            setError(QStringLiteral("Invalid username or password."));
+            setError(QStringLiteral("Linux authentication failed."));
         }
-        saveAccounts();
         return false;
     }
 
-    m_accounts[idx].failedAttempts = 0;
-    m_accounts[idx].lockedUntilMs = 0;
-    saveAccounts();
+    m_failedAttempts = 0;
+    m_lockedUntilMs = 0;
+    if (user != m_activeUsername) {
+        if (!activeIsAdmin()) {
+            setError(QStringLiteral("Ask an administrator to switch Linux users."));
+            return false;
+        }
+        QString helperError;
+        if (!runAccountHelper(QJsonObject{
+                { QStringLiteral("action"), QStringLiteral("switch") },
+                { QStringLiteral("username"), user },
+            }, &helperError)) {
+            setError(helperError);
+            return false;
+        }
+        setError(QStringLiteral("Password accepted. Switching to the %1 Linux session…").arg(user));
+        return false;
+    }
 
-    m_activeUsername = user;
     m_locked = false;
     emit activeUserChanged();
     emit lockStateChanged();
