@@ -225,12 +225,13 @@ Item {
     // Wait for QQuickWindow geometry and anchor layout before creating preview windows.
     Timer {
         interval: 600
-        running: previewOpenWindows || previewOpenCc || previewOpenSpotlight || previewOpenApps
+        running: previewOpenWindows || previewOpenCc || previewOpenSpotlight || previewOpenApps || previewAppId.length > 0
         repeat: false
         onTriggered: {
             if (previewOpenSpotlight) root.spotlightOpen = true
             if (previewOpenCc) root.controlCenterOpen = true
             if (previewOpenApps) root.launchApp("apps")
+            if (previewAppId.length > 0) root.launchApp(previewAppId)
             if (previewOpenWindows) root.launchApp("settings")
         }
     }
