@@ -7,11 +7,11 @@
 
 #include <QObject>
 #include <QHash>
-
-class QJsonObject;
 #include <QTimer>
 #include <QVariantList>
 #include <QVector>
+
+class QJsonObject;
 
 struct LocalAccount {
     QString username;
