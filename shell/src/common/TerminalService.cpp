@@ -52,7 +52,9 @@ void TerminalService::startShell()
 
     if (child == 0) {
         const QByteArray home = QFile::encodeName(m_cwd);
-        (void)::chdir(home.constData());
+        if (::chdir(home.constData()) != 0) {
+            _exit(126);
+        }
         (void)::setenv("TERM", "xterm-256color", 1);
         (void)::setenv("SHELL", "/bin/bash", 1);
         ::execl("/bin/bash", "bash", "--noprofile", "--norc", "-i", static_cast<char *>(nullptr));
@@ -104,7 +106,13 @@ void TerminalService::sendControl(int controlCode)
         return;
     }
     const char value = static_cast<char>(controlCode);
-    (void)::write(m_masterFd, &value, 1);
+    ssize_t written;
+    do {
+        written = ::write(m_masterFd, &value, 1);
+    } while (written < 0 && errno == EINTR);
+    if (written != 1) {
+        return;
+    }
 }
 
 void TerminalService::clear()
