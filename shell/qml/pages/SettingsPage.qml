@@ -138,7 +138,7 @@ RowLayout {
                 }
 
                 GlassPanel {
-                    Layout.fillWidth: true; Layout.preferredHeight: 112; panelRadius: 16
+                    Layout.fillWidth: true; Layout.preferredHeight: 188; panelRadius: 16
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 16; spacing: 10
                         RowLayout {
@@ -214,11 +214,6 @@ RowLayout {
                         anchors.left: parent.left; anchors.right: parent.right; y: 8
                         Repeater {
                             model: [
-                                { key: "clock",   label: "Center Hero Clock", on: luna.showHeroClock },
-                                { key: "system",  label: "System Meters (real /proc & /sys)", on: luna.showSystemWidget },
-                                { key: "tasks",   label: "Tasks Checklist", on: luna.showTasksWidget },
-                                { key: "files",   label: "Recent Files", on: luna.showFilesWidget },
-                                { key: "privacy", label: "Privacy Status", on: luna.showPrivacyWidget },
                                 { key: "motion",  label: "Reduced Motion", on: luna.reducedMotion },
                                 { key: "trans",   label: "Reduced Transparency", on: luna.reducedTransparency }
                             ]
@@ -235,12 +230,7 @@ RowLayout {
                                     }
                                     TapHandler {
                                         onTapped: {
-                                            if (modelData.key === "clock") luna.showHeroClock = !luna.showHeroClock
-                                            else if (modelData.key === "system") luna.showSystemWidget = !luna.showSystemWidget
-                                            else if (modelData.key === "tasks") luna.showTasksWidget = !luna.showTasksWidget
-                                            else if (modelData.key === "files") luna.showFilesWidget = !luna.showFilesWidget
-                                            else if (modelData.key === "privacy") luna.showPrivacyWidget = !luna.showPrivacyWidget
-                                            else if (modelData.key === "motion") luna.reducedMotion = !luna.reducedMotion
+                                            if (modelData.key === "motion") luna.reducedMotion = !luna.reducedMotion
                                             else if (modelData.key === "trans") luna.reducedTransparency = !luna.reducedTransparency
                                         }
                                     }
