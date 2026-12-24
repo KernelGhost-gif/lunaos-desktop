@@ -82,6 +82,7 @@ Item {
         win.z = ++nextWindowZ
         win.opacity = 1
         win.scale = 1
+        win.focusContent()
         activeTitle = win.title
     }
 
@@ -109,19 +110,7 @@ Item {
         }
     }
 
-    // Editorial ambient desktop widgets (offset neatly from LeftRail when active)
-    DesktopWidgets {
-        anchors.fill: parent
-        anchors.leftMargin: luna.useLeftRail ? Theme.railWidth : 0
-        anchors.topMargin: luna.useLeftRail ? 0 : Theme.menuBarHeight
-        anchors.bottomMargin: luna.useLeftRail ? 0 : (bottomDock.dockBarHeight + 24)
-        visible: !previewHideWidgets && root.openWindows.length === 0
-        opacity: visible ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.motionFast } }
-        onLaunchApp: function(appId) { root.launchApp(appId) }
-        onOpenSpotlight: { root.spotlightOpen = true; root.controlCenterOpen = false }
-        onLockRequested: accounts.lockSession()
-    }
+    // Minimal desktop surface: no task, file, privacy, system or palette widgets.
 
     // Internal shell windows stage
     Item {
