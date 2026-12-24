@@ -12,6 +12,8 @@
 #include <QUrl>
 #include <QtQuick/QQuickWindow>
 
+#include <unistd.h>
+
 #include "common/AccountService.h"
 #include "common/AppCompatService.h"
 #include "common/AppStoreService.h"
