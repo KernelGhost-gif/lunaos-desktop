@@ -10,6 +10,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 WaylandCompositor)
 find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+if(UNIX AND NOT APPLE)
+    find_library(LIBUTIL util REQUIRED)
+endif()
 qt_standard_project_setup()
 
 qt_add_executable(lunaos-desktop)
@@ -100,6 +103,9 @@ target_link_libraries(lunaos-desktop PRIVATE
     Qt6::WaylandCompositor
     OpenSSL::Crypto
 )
+if(UNIX AND NOT APPLE)
+    target_link_libraries(lunaos-desktop PRIVATE ${LIBUTIL})
+endif()
 
 install(TARGETS lunaos-desktop RUNTIME DESTINATION opt/lunaos/bin)
 install(PROGRAMS packaging/scripts/lunaos-session DESTINATION opt/lunaos/bin)
