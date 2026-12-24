@@ -19,12 +19,15 @@ Item {
     property bool maximized: false
     property real dragStartX: 0
     property real dragStartY: 0
+    property real resizeStartWidth: 0
+    property real resizeStartHeight: 0
 
     x: maximized ? 0 : posX
     y: maximized ? 0 : posY
     width: maximized && parent ? parent.width : windowWidth
     height: maximized && parent ? parent.height : windowHeight
     visible: !minimized
+    z: root.active ? 10000 : root.windowIndex
 
     WindowShadow {
         anchors.fill: parent
@@ -103,6 +106,43 @@ Item {
             shellSurface: root.shellSurface
             focusOnClick: true
             onSurfaceDestroyed: windows.removeWindow(root.windowIndex)
+
+            TapHandler {
+                acceptedButtons: Qt.LeftButton
+                gesturePolicy: TapHandler.DragThreshold
+                onTapped: windows.focusWindow(root.windowIndex)
+            }
         }
+    }
+
+    Item {
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        width: 20
+        height: 20
+        visible: !root.maximized
+        z: 5
+
+        HoverHandler { cursorShape: Qt.SizeFDiagCursor }
+        DragHandler {
+            target: null
+            onActiveChanged: {
+                if (active) {
+                    root.resizeStartWidth = root.windowWidth
+                    root.resizeStartHeight = root.windowHeight
+                    windows.focusWindow(root.windowIndex)
+                }
+            }
+            onTranslationChanged: {
+                if (active && root.parent) {
+                    const maxWidth = Math.max(360, root.parent.width - root.x)
+                    const maxHeight = Math.max(260, root.parent.height - root.y)
+                    windows.resizeWindow(root.windowIndex,
+                        Math.round(Math.max(360, Math.min(maxWidth, root.resizeStartWidth + translation.x))),
+                        Math.round(Math.max(260, Math.min(maxHeight, root.resizeStartHeight + translation.y))))
+                }
+            }
+        }
+    }
     }
 }
