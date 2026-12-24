@@ -10,6 +10,9 @@ WaylandCompositor {
     id: compositor
     socketName: waylandSocketName
 
+    // Expose keyboard, pointer and touch input to connected Wayland clients.
+    WaylandSeat { }
+
     XdgShell {
         onToplevelCreated: (xdgToplevel, xdgSurface) => {
             windows.addWindow(xdgSurface, xdgToplevel)
