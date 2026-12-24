@@ -46,11 +46,6 @@ WaylandCompositor {
             color: Theme.desktopBg
             flags: Qt.FramelessWindowHint | Qt.Window
 
-            HoverHandler {
-                target: null
-                cursorShape: Qt.ArrowCursor
-            }
-
             Binding { target: Theme; property: "darkMode"; value: luna.darkMode }
             Binding { target: Theme; property: "accentIndex"; value: luna.accentIndex }
             Binding { target: Theme; property: "glassOpacity"; value: luna.glassOpacity }
