@@ -126,9 +126,12 @@ jobs:
           if ! getent group lunaos-admin >/dev/null 2>&1; then
             groupadd --system lunaos-admin
           fi
+          if ! getent group lunaos-users >/dev/null 2>&1; then
+            groupadd --system lunaos-users
+          fi
           if ! id -u luna >/dev/null 2>&1; then
             LUNA_GROUPS=""
-            for g in video render input audio netdev plugdev lunaos-admin; do
+            for g in video render input audio netdev plugdev lunaos-admin lunaos-users; do
               if getent group "$g" >/dev/null 2>&1; then
                 LUNA_GROUPS="${LUNA_GROUPS:+$LUNA_GROUPS,}$g"
               fi
