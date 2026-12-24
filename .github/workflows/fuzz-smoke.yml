@@ -1,47 +1,62 @@
-name: LunaOS fuzz smoke
+name: LunaOS shell fuzz smoke
 
 on:
   push:
+    paths:
+      - "shell/**"
+      - "oss-fuzz/**"
+      - ".github/workflows/fuzz-smoke.yml"
   pull_request:
+    paths:
+      - "shell/**"
+      - "oss-fuzz/**"
+      - ".github/workflows/fuzz-smoke.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: lunaos-fuzz-smoke-${{ github.workflow }}-${{ github.ref }}
+  group: lunaos-shell-fuzz-\${{ github.workflow }}-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  fuzz:
-    name: libFuzzer security invariant smoke
+  parser-fuzz:
+    name: Desktop-entry parser unit tests and sanitizer fuzzing
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
       - name: Fetch source using SHA-256 Git object format
         env:
-          REF: ${{ github.ref }}
-          EVENT_SHA: ${{ github.sha }}
+          REF: \${{ github.ref }}
+          EVENT_SHA: \${{ github.sha }}
         run: |
           git init --object-format=sha256 --initial-branch=ci
-          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git remote add origin "https://github.com/\${GITHUB_REPOSITORY}.git"
           git fetch --no-tags origin "$REF"
           git checkout --detach "$EVENT_SHA"
 
-      - name: Install nightly and cargo-fuzz
+      - name: Install Clang
         run: |
-          rustup toolchain install nightly --profile minimal
-          cargo install cargo-fuzz --locked
-          cargo +nightly fuzz --version
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends clang
 
-      - name: Fuzz signed manifest envelope
-        run: cargo +nightly fuzz run fuzz_manifest_envelope -- -max_total_time=45 -max_len=4096
+      - name: Validate QML shell
+        run: python3 shell/tests/validate_qml_shell.py
 
-      - name: Fuzz policy compiler and BPF verifier
-        run: cargo +nightly fuzz run fuzz_policy_compiler -- -max_total_time=45 -max_len=4096
+      - name: Run parser unit tests
+        run: |
+          clang++ -std=c++20 -Wall -Wextra -Werror -pedantic \
+            -Ishell/src/common shell/tests/desktop_entry_parser_test.cpp \
+            -o /tmp/luna-desktop-entry-test
+          /tmp/luna-desktop-entry-test
 
-      - name: Fuzz portal IPC and capability invariants
-        run: cargo +nightly fuzz run fuzz_portal_ipc -- -max_total_time=45 -max_len=4096
-
-      - name: Fuzz SSRF and egress filter
-        run: cargo +nightly fuzz run fuzz_egress_filter -- -max_total_time=45 -max_len=4096
+      - name: Run libFuzzer with ASan and UBSan
+        run: |
+          clang++ -std=c++20 -O1 -g -fno-omit-frame-pointer \
+            -fsanitize=fuzzer,address,undefined -Wall -Wextra -Werror -pedantic \
+            -Ishell/src/common shell/fuzz/desktop_entry_fuzzer.cpp \
+            -o /tmp/desktop_entry_fuzzer
+          /tmp/desktop_entry_fuzzer \
+            -max_total_time=20 -max_len=1048576 \
+            shell/fuzz/corpus/desktop_entry

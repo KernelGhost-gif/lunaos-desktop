@@ -79,6 +79,7 @@ qt_add_qml_module(lunaos-desktop
         src/common/TerminalService.cpp
         src/common/AppCompatService.h
         src/common/AppCompatService.cpp
+        src/common/DesktopEntryParser.h
         src/common/AppStoreService.h
         src/common/AppStoreService.cpp
         src/common/WindowModel.h

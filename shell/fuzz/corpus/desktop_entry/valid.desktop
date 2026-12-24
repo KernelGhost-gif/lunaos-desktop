@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Example Calendar
+Comment=Calendar and reminders
+Exec=example-calendar --new-window
+Icon=calendar
+Categories=Office;Calendar;

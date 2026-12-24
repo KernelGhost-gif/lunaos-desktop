@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Hidden Utility
+Exec=hidden-utility
+Hidden=true

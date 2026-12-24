@@ -1,17 +1,19 @@
-# Security Policy
+# Security Policy — LunaOS Desktop Shell
 
-## Project status
+## Scope
 
-LunaOS is an early-stage project and is not currently a deployable or production-secure operating system. Do not use it to protect sensitive data or run hostile workloads.
+This repository contains the LunaOS desktop shell and its supporting user-space UI services. The operating-system security core is maintained separately in [KernelGhost-gif/lunaos](https://github.com/KernelGhost-gif/lunaos).
+
+Do not assume that a shell-side prompt or UI state is a security boundary. Sensitive operations must be authorized and enforced by the separate OS/runtime core and the underlying kernel.
 
 ## Reporting a vulnerability
 
-Please use GitHub's **Private vulnerability reporting** feature for this repository when it is enabled. Do not publish exploitable details in a public issue before maintainers have had a reasonable opportunity to investigate and prepare a fix.
+Use GitHub's private vulnerability reporting feature for this repository when available. Do not publish exploitable details in a public issue before maintainers have had a reasonable opportunity to investigate.
 
-A useful report includes the affected commit, target architecture and kernel version, exact configuration, prerequisites, a minimal reproduction, observed impact, and any suggested mitigation. Avoid including real credentials, personal data or third-party data.
+For vulnerabilities in the separate LunaOS core, report through that repository's security-reporting process.
 
-## Response expectations
+A useful report includes the affected commit, operating-system and Qt versions, reproduction steps, observed impact and a suggested mitigation. Do not include real credentials or private user data.
 
-The maintainers should acknowledge reports, establish severity and affected versions, coordinate a fix, add a regression test, and publish an advisory when disclosure is appropriate. Release decisions must consider whether a fix can be backported without weakening the security boundary.
+## Project status
 
-No response-time or security-support SLA is currently promised.
+LunaOS Desktop is an early-stage project and is not currently a production-secure operating system. Do not use it to protect sensitive data or run hostile workloads.

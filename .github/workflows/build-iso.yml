@@ -32,10 +32,8 @@ jobs:
           git fetch --no-tags origin "$REF"
           git checkout --detach "$EVENT_SHA"
 
-      - name: Validate QML shell and security baseline
-        run: |
-          python3 shell/tests/validate_qml_shell.py
-          python3 scripts/check_security_baseline.py
+      - name: Validate QML shell
+        run: python3 shell/tests/validate_qml_shell.py
 
       - name: Install host build and ISO tooling
         run: |
@@ -157,8 +155,8 @@ jobs:
           CHROOT_EOF
           echo "::endgroup::"
 
-          # Install LunaOS desktop binary, QML module descriptor, session wrapper, hardening inputs & helper
-          sudo mkdir -p "$CHROOT/opt/lunaos/bin/LunaOS" "$CHROOT/opt/lunaos/sway" "$CHROOT/opt/lunaos/assets/wallpapers" "$CHROOT/usr/share/wayland-sessions" "$CHROOT/usr/lib/x86_64-linux-gnu/qt6/qml/LunaOS" "$CHROOT/etc/lunaos/policies" "$CHROOT/etc/sysctl.d"
+          # Install LunaOS desktop binary, QML module descriptor, session wrapper and shell helper
+          sudo mkdir -p "$CHROOT/opt/lunaos/bin/LunaOS" "$CHROOT/opt/lunaos/sway" "$CHROOT/opt/lunaos/assets/wallpapers" "$CHROOT/usr/share/wayland-sessions" "$CHROOT/usr/lib/x86_64-linux-gnu/qt6/qml/LunaOS"
           sudo install -m 0755 shell/build/lunaos-desktop "$CHROOT/opt/lunaos/bin/lunaos-desktop"
           if [ -f shell/build/LunaOS/qmldir ]; then
             sudo install -m 0644 shell/build/LunaOS/qmldir "$CHROOT/opt/lunaos/bin/LunaOS/qmldir"
@@ -172,9 +170,7 @@ jobs:
           sudo install -m 0644 shell/packaging/sway/lunaos-sway.desktop "$CHROOT/usr/share/wayland-sessions/lunaos-sway.desktop"
           sudo install -m 0644 shell/qml/assets/wallpapers/misty-pine.jpg "$CHROOT/opt/lunaos/assets/wallpapers/misty-pine.jpg"
           sudo install -m 0644 shell/packaging/systemd/lunaos-shell.service "$CHROOT/etc/systemd/system/lunaos-shell.service"
-          sudo install -m 0755 scripts/luna-pkg "$CHROOT/usr/local/bin/luna-pkg"
-          sudo install -m 0644 security/sysctl/99-lunaos-hardening.conf "$CHROOT/etc/sysctl.d/99-lunaos-hardening.conf"
-          sudo cp -r security/policies/* "$CHROOT/etc/lunaos/policies/"
+          sudo install -m 0755 shell/packaging/scripts/luna-pkg "$CHROOT/usr/local/bin/luna-pkg"
 
           # Session launcher with Qt 6.4 QML import path & automatic QEMU Xorg fallback
           sudo tee "$CHROOT/opt/lunaos/bin/lunaos-live-launch" >/dev/null <<'EOF'

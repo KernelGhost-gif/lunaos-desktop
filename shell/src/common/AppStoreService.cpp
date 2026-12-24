@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "AppStoreService.h"
+#include "DesktopEntryParser.h"
 
 #include <QDir>
 #include <QFile>
@@ -41,49 +42,32 @@ QVariantMap parseDesktopFile(const QString &filePath, const QString &source)
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) return {};
 
-    bool inDesktopEntry = false;
-    QString type, name, comment, execLine, categories, icon;
-    bool noDisplay = false;
-    bool hidden = false;
+    const QByteArray raw = file.read(static_cast<qint64>(luna::desktop_entry::kMaxInputBytes) + 1);
+    if (static_cast<std::size_t>(raw.size()) > luna::desktop_entry::kMaxInputBytes) return {};
 
-    const QList<QByteArray> lines = file.readAll().split('\n');
-    for (const QByteArray &raw : lines) {
-        const QString line = QString::fromUtf8(raw).trimmed();
-        if (line.isEmpty() || line.startsWith(u'#')) continue;
-        if (line.startsWith(u'[') && line.endsWith(u']')) {
-            if (inDesktopEntry) break;
-            inDesktopEntry = (line == QStringLiteral("[Desktop Entry]"));
-            continue;
-        }
-        if (!inDesktopEntry) continue;
-
-        const int eq = line.indexOf(u'=');
-        if (eq <= 0) continue;
-        const QString key = line.left(eq).trimmed();
-        const QString val = line.mid(eq + 1).trimmed();
-
-        if (key == QStringLiteral("Type")) type = val;
-        else if (key == QStringLiteral("Name")) name = val;
-        else if (key == QStringLiteral("Comment")) comment = val;
-        else if (key == QStringLiteral("GenericName") && comment.isEmpty()) comment = val;
-        else if (key == QStringLiteral("Exec")) execLine = val;
-        else if (key == QStringLiteral("Categories")) categories = val;
-        else if (key == QStringLiteral("Icon")) icon = val;
-        else if (key == QStringLiteral("NoDisplay")) noDisplay = (val.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0);
-        else if (key == QStringLiteral("Hidden")) hidden = (val.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0);
+    const auto parsed = luna::desktop_entry::parse(
+        std::string_view(raw.constData(), static_cast<std::size_t>(raw.size())));
+    if (!parsed
+        || parsed->type != "Application"
+        || parsed->noDisplay
+        || parsed->hidden
+        || parsed->name.empty()
+        || parsed->exec.empty()) {
+        return {};
     }
 
-    if (type != QStringLiteral("Application") || noDisplay || hidden) return {};
-    if (name.isEmpty() || execLine.isEmpty()) return {};
-
+    const auto toQString = [](const std::string &value) {
+        return QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size()));
+    };
     const QFileInfo fi(filePath);
     const QString desktopId = fi.completeBaseName();
+
     return QVariantMap{
-        { QStringLiteral("name"), name },
-        { QStringLiteral("comment"), comment },
-        { QStringLiteral("exec"), execLine },
-        { QStringLiteral("categories"), categories },
-        { QStringLiteral("icon"), icon },
+        { QStringLiteral("name"), toQString(parsed->name) },
+        { QStringLiteral("comment"), toQString(parsed->comment) },
+        { QStringLiteral("exec"), toQString(parsed->exec) },
+        { QStringLiteral("categories"), toQString(parsed->categories) },
+        { QStringLiteral("icon"), toQString(parsed->icon) },
         { QStringLiteral("source"), source },
         { QStringLiteral("desktopPath"), fi.absoluteFilePath() },
         { QStringLiteral("appId"), desktopId },

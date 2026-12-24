@@ -2,7 +2,7 @@
 
 Native **Qt 6 / QML / C++20 Wayland compositor** for LunaOS, structured after the same Qt 6 architecture as `brainos-desktop`.
 
-> **Design note:** The shell delivers a polished, macOS-caliber desktop experience (thin translucent top menu bar, floating parabolic glass dock, rounded windows with left-aligned traffic-light controls, Spotlight search, Control Center, and vibrancy sidebars) using original LunaOS visual assets and zero Apple trademarks. The shell runs unprivileged and never enforces security boundaries itself; sample data is displayed until wired to `luna-portald` over an authenticated Unix-domain socket.
+> **Design note:** The shell delivers a polished, macOS-caliber desktop experience (thin translucent top menu bar, floating parabolic glass dock, rounded windows with left-aligned traffic-light controls, Spotlight search, Control Center, and vibrancy sidebars) using original LunaOS visual assets and zero Apple trademarks. The shell runs unprivileged and never enforces security boundaries itself. The OS/security core is maintained separately in [KernelGhost-gif/lunaos](https://github.com/KernelGhost-gif/lunaos); this repository does not vendor or duplicate those core crates.
 
 ## Structure
 
@@ -42,3 +42,8 @@ QT_QPA_PLATFORM=offscreen ./shell/build/lunaos-desktop \
 ```sh
 python3 shell/tests/validate_qml_shell.py
 ```
+
+
+## Shell fuzzing
+
+The freedesktop desktop-entry parser is shared with the fuzz target under shell/fuzz and built by the Google OSS-Fuzz integration under the repository's oss-fuzz directory. The regular CI workflow also runs parser unit tests and a short libFuzzer sanitizer campaign.

@@ -1,40 +1,50 @@
 # LunaOS Desktop
 
-**Full LunaOS Desktop edition** combining the complete [LunaOS](https://github.com/KernelGhost-gif/lunaos) core (security policies, Rust enforcement crates, hardening configs, fuzzing, and hostile-kernel corpus) with the native **Qt 6 / QML / C++20 Wayland desktop shell** (`shell/`).
+This repository contains **only the LunaOS desktop shell**: the native Qt 6 / QML / C++20 Wayland compositor, desktop applications, shell services, visual assets, packaging and shell-focused tests.
 
-> The pure core repository without QML/desktop UI lives at [KernelGhost-gif/lunaos](https://github.com/KernelGhost-gif/lunaos).
+The operating-system and security core is maintained separately at [KernelGhost-gif/lunaos](https://github.com/KernelGhost-gif/lunaos). Core crates, kernel policy files and core fuzzing harnesses are intentionally not vendored or duplicated in this repository.
 
 ## Repository layout
 
 | Path | Purpose |
 |---|---|
-| `crates/` | Rust core crates (`luna-policyc`, `luna-portald`, `luna-egressd`, `luna-launchd`, `luna-sys`) |
-| `shell/` | Native Qt 6 / QML / C++20 Wayland compositor shell and apps |
-| `security/` | Kernel hardening & driver Kconfig fragments, boot policy, sysctls, and app manifest schemas |
-| `scripts/` | `check_security_baseline.py` and `luna-pkg` compatibility helper |
-| `docs/` | Architecture, threat model, roadmap, desktop UX, decisions, and hardware/apps compatibility |
-| `tests/` | Hostile attack corpus |
-| `fuzz/` | LibFuzzer targets and seed corpora |
-| `.github/workflows/` | Core security/Rust/verification CI plus `qt-shell.yml` |
+| **shell/** | Native Qt 6 / QML / C++20 desktop shell and applications |
+| **docs/DESKTOP_UX.md** | Desktop interaction, accessibility and visual design direction |
+| **docs/ORBIT_INTEGRATION.md** | Contract for integrating the shell with the separately maintained runtime |
+| **oss-fuzz/** | Google OSS-Fuzz project integration template and build files |
+| **.github/workflows/** | Shell build, screenshot, ISO and fuzz-smoke CI |
 
-## Checks
+## Build the desktop shell
 
-### Static security baseline
-```sh
-python3 scripts/check_security_baseline.py
-```
+~~~sh
+sudo apt install cmake ninja-build g++ libssl-dev \
+  qt6-base-dev qt6-declarative-dev qt6-wayland-dev qt6-svg-dev
 
-### Static QML shell validation
-```sh
-python3 shell/tests/validate_qml_shell.py
-```
-
-### Build Qt 6 / QML shell (Ubuntu 24.04 / Qt 6.4+)
-```sh
 cmake -S shell -B shell/build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build shell/build --parallel
-```
+~~~
+
+## Validate the QML shell
+
+~~~sh
+python3 shell/tests/validate_qml_shell.py
+~~~
+
+## Run the desktop-entry parser tests
+
+~~~sh
+clang++ -std=c++20 -Wall -Wextra -Werror -pedantic \
+  -Ishell/src/common shell/tests/desktop_entry_parser_test.cpp \
+  -o /tmp/luna-desktop-entry-test
+/tmp/luna-desktop-entry-test
+~~~
+
+## Fuzzing
+
+A C++ libFuzzer target exercises the same bounded freedesktop .desktop parser used by the shell's application catalogue. The GitHub fuzz-smoke workflow runs it with AddressSanitizer and UndefinedBehaviorSanitizer. The oss-fuzz/ directory contains the project configuration, Dockerfile and build script intended for submission to Google OSS-Fuzz.
+
+OSS-Fuzz service coverage is not active merely because these files are present. The project must be accepted into google/oss-fuzz, and oss-fuzz/project.yaml must be updated with a real maintainer Google-account email before submission.
 
 ## License
 
-Original LunaOS project files in this repository are licensed under **GPL-3.0-only**; see [LICENSE](LICENSE).
+GPL-3.0-only. See LICENSE.

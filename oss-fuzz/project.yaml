@@ -1,0 +1,8 @@
+homepage: "https://github.com/KernelGhost-gif/lunaos-desktop"
+language: c++
+primary_contact: "REPLACE_WITH_MAINTAINER_GOOGLE_ACCOUNT_EMAIL"
+main_repo: "https://github.com/KernelGhost-gif/lunaos-desktop.git"
+base_os_version: ubuntu-24-04
+sanitizers:
+  - address
+  - undefined
