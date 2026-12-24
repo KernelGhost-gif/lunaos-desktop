@@ -109,6 +109,13 @@ jobs:
             ./shell/build/lunaos-desktop --socket-name "lunaos-ci-4-$$" \
             --wallpaper 0 --palette 0 --preview-apps \
             --screenshot "$PWD/screenshots/lunaos-apps.png" --screenshot-delay 5000
+          # Exercise every built-in page through the same desktop window manager.
+          for app in files privacy notes music photos settings terminal; do
+            xvfb-run -a -s "-screen 0 1440x900x24" \\
+              ./shell/build/lunaos-desktop --socket-name "lunaos-ci-$app-$" \\
+              --wallpaper 0 --palette 0 --preview-app "$app" \\
+              --screenshot "$PWD/screenshots/lunaos-$app.png" --screenshot-delay 3600
+          done
           ls -lh "$PWD/screenshots"
 
       - name: Upload live compositor screenshots
