@@ -100,6 +100,7 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true; height: 40; radius: 20
                     color: Theme.controlBg; border.color: Theme.border; border.width: 1
+                    MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; onPressed: setupDisplay.forceActiveFocus() }
                     TextInput {
                         id: setupDisplay
                         anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16
@@ -116,6 +117,7 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true; height: 40; radius: 20
                     color: Theme.controlBg; border.color: Theme.border; border.width: 1
+                    MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; onPressed: setupUser.forceActiveFocus() }
                     TextInput {
                         id: setupUser
                         anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16
@@ -132,6 +134,7 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true; height: 40; radius: 20
                     color: Theme.controlBg; border.color: Theme.border; border.width: 1
+                    MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; onPressed: setupPw.forceActiveFocus() }
                     TextInput {
                         id: setupPw
                         anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16
@@ -166,6 +169,7 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true; height: 40; radius: 20
                     color: Theme.controlBg; border.color: Theme.border; border.width: 1
+                    MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton; onPressed: setupConfirm.forceActiveFocus() }
                     TextInput {
                         id: setupConfirm
                         anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16
@@ -196,8 +200,11 @@ Item {
                     Behavior on color { ColorAnimation { duration: Theme.motionFast } }
                     Text { anchors.centerIn: parent; text: "Continue"; color: "#0B1211"; font.family: Theme.uiFont; font.pixelSize: 13; font.weight: Font.Bold }
                     HoverHandler { id: createHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler {
-                        onTapped: {
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
                             if (accounts.createInitialAccount(setupDisplay.text, setupUser.text, setupPw.text, setupConfirm.text)) {
                                 setupPw.text = ""
                                 setupConfirm.text = ""
