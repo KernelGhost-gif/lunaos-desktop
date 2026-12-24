@@ -50,6 +50,7 @@ public:
     Q_INVOKABLE void setMinimized(int index, bool minimized);
     Q_INVOKABLE void toggleMaximize(int index);
     Q_INVOKABLE void moveWindow(int index, int x, int y);
+    Q_INVOKABLE void resizeWindow(int index, int width, int height);
 
 private:
     QVector<ExternalWindow> m_windows;
