@@ -11,6 +11,7 @@ Item {
     Canvas {
         id: shadowCanvas
         anchors.fill: parent
+        anchors.margins: -32
         antialiasing: true
         renderStrategy: Canvas.Cooperative
 
@@ -38,7 +39,7 @@ Item {
             ctx.shadowOffsetX = 0
             ctx.shadowOffsetY = 7
             ctx.fillStyle = "rgba(0, 0, 0, 0.01)"
-            drawRoundedRect(ctx, 20, 20, Math.max(0, width - 40), Math.max(0, height - 40), root.shadowRadius)
+            drawRoundedRect(ctx, 32, 32, Math.max(0, width - 64), Math.max(0, height - 64), root.shadowRadius)
             ctx.fill()
             ctx.restore()
         }
