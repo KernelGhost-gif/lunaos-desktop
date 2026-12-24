@@ -9,6 +9,7 @@
 #include <QJsonObject>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QStringList>
 
 #include <openssl/crypto.h>
 #include <security/pam_appl.h>
@@ -219,6 +220,7 @@ void AccountService::loadAccounts()
 {
     m_accounts.clear();
 
+    const QString primary = primaryUsername();
     QFile passwdFile(QStringLiteral("/etc/passwd"));
     if (passwdFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
         while (!passwdFile.atEnd()) {
@@ -238,7 +240,7 @@ void AccountService::loadAccounts()
             }
 
             const QString username = normalizeUsername(fields.at(0));
-            if (!isValidUsername(username)) {
+            if (!isValidUsername(username) || (!primary.isEmpty() && username == QStringLiteral("luna"))) {
                 continue;
             }
             QString displayName = fields.at(4).section(u',', 0, 0).trimmed();
@@ -396,6 +398,10 @@ bool AccountService::createInitialAccount(const QString &displayName,
     const QString user = normalizeUsername(username);
     if (!needsSetup()) {
         setError(QStringLiteral("The primary Linux account has already been created."));
+        return false;
+    }
+    if (user == QStringLiteral("luna")) {
+        setError(QStringLiteral("'luna' is reserved for the temporary live-session account."));
         return false;
     }
     if (display.isEmpty()) {
@@ -561,7 +567,9 @@ bool AccountService::login(const QString &username, const QString &password)
     m_failedAttempts = 0;
     m_lockedUntilMs = 0;
     if (user != m_activeUsername) {
-        if (!activeIsAdmin()) {
+        const bool firstSessionSwitch = m_activeUsername == QStringLiteral("luna")
+            && user == primaryUsername();
+        if (!activeIsAdmin() && !firstSessionSwitch) {
             setError(QStringLiteral("Ask an administrator to switch Linux users."));
             return false;
         }
