@@ -219,6 +219,8 @@ jobs:
           xsetroot -cursor_name left_ptr 2>/dev/null || true
           xrandr -s 1440x900 2>/dev/null || xrandr -s 1280x800 2>/dev/null || true
           export QT_QPA_PLATFORM=xcb
+          export QT_XCB_GL_INTEGRATION=xcb_egl
+          export QT_WAYLAND_CLIENT_BUFFER_INTEGRATION=wayland-egl
           export LIBGL_ALWAYS_SOFTWARE=1
           export QT_QUICK_CONTROLS_STYLE=Basic
           export QML2_IMPORT_PATH="/opt/lunaos/qml:/opt/lunaos/bin:/usr/lib/x86_64-linux-gnu/qt6/qml"
