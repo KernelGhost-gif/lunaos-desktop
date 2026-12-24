@@ -73,6 +73,9 @@ int main(int argc, char **argv)
         QStringLiteral("preview-app"),
         QStringLiteral("Open one named internal app for visual QA."),
         QStringLiteral("app-id"));
+    const QCommandLineOption previewDockOption(
+        QStringLiteral("preview-dock"),
+        QStringLiteral("Use the bottom-dock desktop layout for visual QA."));
     const QCommandLineOption previewLoginOption(
         QStringLiteral("preview-login"),
         QStringLiteral("Show the secure login/setup screen for visual QA."));
@@ -99,6 +102,7 @@ int main(int argc, char **argv)
     parser.addOption(previewSpotlightOption);
     parser.addOption(previewAppsOption);
     parser.addOption(previewAppOption);
+    parser.addOption(previewDockOption);
     parser.addOption(previewLoginOption);
     parser.addOption(previewWallpaperOption);
     parser.addOption(previewPaletteOption);
@@ -121,6 +125,9 @@ int main(int argc, char **argv)
     LunaState luna;
     luna.setWallpaperIndex(parser.value(previewWallpaperOption).toInt());
     luna.setAccentIndex(parser.value(previewPaletteOption).toInt());
+    if (parser.isSet(previewDockOption)) {
+        luna.setUseLeftRail(false);
+    }
 
     AccountService accounts;
     const bool showLogin = parser.isSet(previewLoginOption);
